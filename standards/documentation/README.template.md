@@ -33,7 +33,7 @@ Copie, apague os comentários e preencha. Não deixe seção vazia: remova-a.
 - [ ] Log estruturado com `request_id`
 - [ ] Testes (`node --test` / runner da stack)
 - [ ] Docker + compose de desenvolvimento
-- [ ] CI (reaproveita `.github/workflows/ci.yml`)
+- [ ] CI (reaproveita `azure-pipelines.yml`)
 
 ## Arquitetura
 

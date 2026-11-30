@@ -1,0 +1,18 @@
+# Normaliza fim de linha: LF no repositório, independente do SO de quem clona.
+# Sem isto, Windows e Linux divergem em cada commit e o diff vira ruído.
+* text=auto eol=lf
+
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+
+package-lock.json text eol=lf -diff

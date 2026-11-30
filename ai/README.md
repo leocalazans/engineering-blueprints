@@ -13,6 +13,10 @@ retrabalho em projetos de IA:
 | [`channels`](./channels) | multicanal (WhatsApp/Web/voz) | multi-provider |
 | [`eval`](./eval) | medir qualidade | "testei na mão e pareceu bom" |
 
+**Status:** `gateway` está funcional — `/v1/chat` com SSE, fallback entre providers,
+orçamento por tenant e `GET /v1/usage`; 47 testes em `node:test`. Os demais seguem no
+papel, com contrato e pipeline definidos.
+
 ```
 app → ai-sdk → gateway ─┬─ openrouter ── providers
                         ├─ openai-compatible (vLLM local / modelo tunado)

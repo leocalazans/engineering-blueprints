@@ -1,0 +1,89 @@
+# CI canônico do repositório.
+#
+# GitHub Actions está desativado (.github/workflows/ci.yml.off) porque a conta GitHub está
+# bloqueada por billing. Em repositório público o Actions é gratuito — o bloqueio é da conta,
+# não do plano. Enquanto isso, este pipeline roda o mesmo gate em infraestrutura gratuita e
+# sem cartão: Azure Pipelines, 1.800 min/mês.
+#
+# Decisão e instruções: docs/ci.md
+
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  nodeVersion: '24.x'
+  terraformVersion: '1.9.8'
+
+jobs:
+  - job: verify
+    displayName: verify (kernel, ai-sdk, cli, gateway)
+    timeoutInMinutes: 15
+    steps:
+      - task: NodeTool@0
+        displayName: Node 24
+        inputs:
+          versionSpec: $(nodeVersion)
+
+      - script: npm ci --no-audit --no-fund
+        displayName: npm ci
+
+      - script: npm run verify
+        displayName: typecheck + testes
+
+      - script: |
+          set -euo pipefail
+          node cli/bin/bp.mjs list
+          node cli/bin/bp.mjs new "$(Pipeline.Workspace)/smoke" --template react --with-ai
+          test -f "$(Pipeline.Workspace)/smoke/src/lib/ai.ts"
+          test -f "$(Pipeline.Workspace)/smoke/.env.example"
+          if [ -d "$(Pipeline.Workspace)/smoke/overlays" ]; then
+            echo "overlays/ não deve ser copiado para o projeto gerado"; exit 1
+          fi
+        displayName: smoke do gerador (bp new --with-ai)
+
+  - job: template_build
+    displayName: template react builda de verdade
+    timeoutInMinutes: 20
+    steps:
+      - task: NodeTool@0
+        displayName: Node 24
+        inputs:
+          versionSpec: $(nodeVersion)
+
+      - script: |
+          set -euo pipefail
+          node cli/bin/bp.mjs new "$(Pipeline.Workspace)/app" --template react --with-ai
+        displayName: gera projeto a partir do template
+
+      - script: |
+          set -euo pipefail
+          cd "$(Pipeline.Workspace)/app"
+          npm install --no-audit --no-fund
+          npm run build
+        displayName: npm install + build
+
+  - job: infra
+    displayName: infra (fmt + validate)
+    timeoutInMinutes: 15
+    steps:
+      - task: TerraformInstaller@1
+        displayName: Terraform $(terraformVersion)
+        inputs:
+          terraformVersion: $(terraformVersion)
+
+      - script: |
+          set -euo pipefail
+          for dir in infra/modules/aws/network infra/stacks/aws/dev; do
+            echo "== $dir"
+            terraform -chdir="$dir" fmt -check -recursive -diff
+            terraform -chdir="$dir" init -backend=false -input=false -no-color > /dev/null
+            terraform -chdir="$dir" validate -no-color
+          done
+        displayName: fmt + init (sem backend) + validate

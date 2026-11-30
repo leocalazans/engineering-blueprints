@@ -1,0 +1,5 @@
+#!/bin/sh
+# Roda o mesmo gate da CI antes de cada push. Instale com: npm run setup:hooks
+set -e
+echo "pre-push: npm run verify"
+npm run verify

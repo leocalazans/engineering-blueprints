@@ -26,16 +26,21 @@ Legenda: `✅` funcional e testado · `🚧` em construção · `📐` especific
 | Módulo | Status | Observação |
 |---|---|---|
 | `packages/kernel` | ✅ | Contratos: erro, health, env, auth, log |
-| `packages/ai-sdk` | 📐 | Contrato do gateway + cliente de streaming |
+| `packages/ai-sdk` | ✅ | Contrato do gateway + cliente de streaming (SSE) |
 | `cli` (`bp new`) | ✅ | Scaffold a partir dos templates |
 | `templates/react` | ✅ | Vite + TS + envelope de erro + health |
 | `templates/vue` `svelte` `angular` `laravel` | 📐 | Manifesto + AGENTS.md, sem app ainda |
 | `infra/modules/aws/network` | 🚧 | VPC 2 AZs, subnets, NAT, flow logs |
 | `infra` (GCP/Azure/OCI/Alibaba) | 💤 | Interface de módulo definida |
 | `architecture/*` | 📐 | README + ADR por padrão |
-| `ai/gateway` `ai/rag-engine` | 📐 | Contrato + pipeline documentados |
+| `ai/gateway` | ✅ | `/v1/chat` + SSE, fallback, orçamento por tenant, usage |
+| `ai/rag-engine` `ai/channels` `ai/eval` | 📐 | Pipeline e contrato documentados |
 
-> Regra do repositório: **um módulo só entra em `✅` com teste verde no CI.** Stub honesto vale mais que scaffold quebrado.
+> Regra do repositório: **um módulo só entra em `✅` com teste verde.** Stub honesto vale mais que scaffold quebrado.
+>
+> CI roda em **Azure Pipelines** (1.800 min/mês, sem cartão) — `azure-pipelines.yml`.
+> O GitHub Actions está desativado (`.off`) por bloqueio de billing na conta. Detalhes e
+> como reativar: [`docs/ci.md`](./docs/ci.md).
 
 ## Quick start
 
