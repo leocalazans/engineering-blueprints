@@ -1,0 +1,26 @@
+{
+  "name": "@blueprints/kernel",
+  "version": "0.1.0",
+  "description": "Contratos compartilhados do ecossistema: erro, health, env, auth, log e result. Zero dependências de runtime.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./errors": "./src/errors.ts",
+    "./health": "./src/health.ts",
+    "./env": "./src/env.ts",
+    "./auth": "./src/auth.ts",
+    "./logger": "./src/logger.ts",
+    "./result": "./src/result.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

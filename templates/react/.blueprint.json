@@ -1,0 +1,10 @@
+{
+  "name": "react",
+  "status": "✅",
+  "stack": "Vite 6 + React 19 + TypeScript 5.8",
+  "features": ["error-envelope", "health", "env", "docker"],
+  "overlays": {
+    "ai": "overlays/ai"
+  },
+  "level": "template"
+}

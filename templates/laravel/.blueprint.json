@@ -1,0 +1,7 @@
+{
+  "name": "laravel",
+  "status": "📐",
+  "stack": "Laravel 12 + PHP 8.4 + PostgreSQL + Redis + Pest",
+  "features": [],
+  "level": "template"
+}

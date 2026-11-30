@@ -1,0 +1,28 @@
+{
+  "name": "engineering-blueprints",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Plataforma de padrões de engenharia: kernel compartilhado, templates, arquiteturas, IaC e camada de IA.",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "cli"
+  ],
+  "scripts": {
+    "bp": "node cli/bin/bp.mjs",
+    "new": "node cli/bin/bp.mjs new",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "verify": "npm run typecheck && npm test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.8.3"
+  }
+}

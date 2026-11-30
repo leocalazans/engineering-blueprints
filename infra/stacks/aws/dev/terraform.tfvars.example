@@ -1,0 +1,6 @@
+# Copie para terraform.tfvars (não versionado) e ajuste.
+project            = "bp"
+environment        = "dev"
+region             = "sa-east-1"
+cidr               = "10.10.0.0/16"
+single_nat_gateway = true

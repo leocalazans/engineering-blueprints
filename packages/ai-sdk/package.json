@@ -1,0 +1,25 @@
+{
+  "name": "@blueprints/ai-sdk",
+  "version": "0.1.0",
+  "description": "Contrato e cliente do AI Gateway. Agnóstico de provider: OpenRouter, OpenAI-compatible, vLLM local.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@blueprints/kernel": "0.1.0"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

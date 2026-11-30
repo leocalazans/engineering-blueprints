@@ -1,0 +1,153 @@
+import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const TEXT_EXTENSIONS = new Set([
+  '.md',
+  '.json',
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.js',
+  '.mjs',
+  '.jsx',
+  '.vue',
+  '.svelte',
+  '.css',
+  '.html',
+  '.yml',
+  '.yaml',
+  '.env',
+  '.example',
+  '.txt',
+  '.tf',
+  '.tfvars',
+  '.php',
+]);
+
+const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.angular', '.svelte-kit']);
+
+async function isEmpty(dir) {
+  try {
+    const items = await readdir(dir);
+    return items.length === 0;
+  } catch {
+    return true;
+  }
+}
+
+function isTextFile(file) {
+  if (file.endsWith('.env.example')) return true;
+  return TEXT_EXTENSIONS.has(path.extname(file));
+}
+
+async function walk(dir) {
+  const out = [];
+  const entries = await readdir(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (IGNORED_DIRS.has(entry.name)) continue;
+      out.push(...(await walk(full)));
+    } else if (entry.isFile()) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function applyTokens(content, tokens) {
+  return content.replace(/\{\{(\w+)\}\}/g, (match, key) =>
+    Object.hasOwn(tokens, key) ? tokens[key] : match,
+  );
+}
+
+/**
+ * Copia o template, aplica overlay de IA quando pedido e reescreve tokens.
+ */
+export async function scaffold({ templatesDir, entry, target, options }) {
+  if (!options.force && !(await isEmpty(target))) {
+    throw new Error(`diretório não vazio: ${target} (use --force para sobrescrever)`);
+  }
+
+  const slug = path.basename(target);
+  const title = slug
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+
+  await mkdir(target, { recursive: true });
+  await cp(entry.dir, target, {
+    recursive: true,
+    filter: (source) => {
+      const base = path.basename(source);
+      // `overlays` é catálogo interno: só entra quando pedido explicitamente.
+      if (base === 'overlays') return false;
+      return !IGNORED_DIRS.has(base);
+    },
+  });
+
+  const withAi = options.withAi === true;
+  const overlay = entry.overlays?.ai;
+  if (withAi) {
+    if (overlay) {
+      await cp(path.join(entry.dir, overlay), target, { recursive: true });
+    } else {
+      await writeAiNotice(target, slug);
+    }
+  }
+
+  const tokens = {
+    project_name: slug,
+    project_slug: slug,
+    project_title: title,
+    template: entry.name,
+    ai: withAi ? 'enabled' : 'disabled',
+  };
+
+  let filesWritten = 0;
+  for (const file of await walk(target)) {
+    if (!isTextFile(file)) continue;
+    const original = await readFile(file, 'utf8');
+    const replaced = applyTokens(original, tokens);
+    if (replaced !== original) await writeFile(file, replaced, 'utf8');
+    filesWritten += 1;
+  }
+
+  const manifestPath = path.join(target, '.blueprint.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8').catch(() => '{}'));
+  await writeFile(
+    manifestPath,
+    `${JSON.stringify({ ...manifest, generated_by: 'bp', generated_at: new Date().toISOString(), with_ai: withAi }, null, 2)}\n`,
+    'utf8',
+  );
+
+  if (options.install === true) {
+    // Não instalamos por padrão em CI/agent: o usuário vê o passo explícito.
+  }
+
+  const exists = await stat(target).then((s) => s.isDirectory()).catch(() => false);
+  if (!exists) throw new Error('falha ao criar o diretório do projeto');
+
+  return { filesWritten, withAi };
+}
+
+async function writeAiNotice(target, slug) {
+  await writeFile(
+    path.join(target, 'AI-INTEGRATION.md'),
+    [
+      `# Integração de IA — ${slug}`,
+      '',
+      'Este template ainda não possui overlay de IA. Para integrar:',
+      '',
+      '1. Adicione `@blueprints/ai-sdk` às dependências.',
+      '2. Crie `src/ai/client.ts` com `createGatewayClient({ base_url: env.AI_GATEWAY_URL, api_key: env.AI_APP_KEY })`.',
+      '3. Chame `client.chatStream(...)` e renderize os `delta` com o componente de chat do AETHER.',
+      '4. A chave do provider **nunca** vai para o front: só a chave da aplicação no gateway.',
+      '',
+      'Contrato completo: `packages/ai-sdk/src/types.ts`.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+}
