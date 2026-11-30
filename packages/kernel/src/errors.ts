@@ -14,6 +14,7 @@ export const ERROR_CODES = [
   'forbidden',
   'not_found',
   'conflict',
+  'quota_exceeded',
   'rate_limited',
   'upstream_error',
   'internal_error',
@@ -56,6 +57,7 @@ const HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  quota_exceeded: 402,
   rate_limited: 429,
   upstream_error: 502,
   internal_error: 500,
@@ -140,6 +142,17 @@ export function notFound(what = 'Recurso'): AppError {
 
 export function conflict(message: string): AppError {
   return new AppError('conflict', message);
+}
+
+/**
+ * Orçamento do tenant/app esgotado. 402 — não é erro do cliente nem do provider,
+ * e **não** é retryable: tentar de novo só gasta processamento.
+ */
+export function quotaExceeded(message: string, options: AppErrorOptions = {}): AppError {
+  return new AppError('quota_exceeded', message, {
+    publicMessage: 'Limite de uso de IA atingido para este período.',
+    ...options,
+  });
 }
 
 export function rateLimited(retryAfterSeconds?: number): AppError {

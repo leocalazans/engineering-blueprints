@@ -1,0 +1,28 @@
+{
+  "name": "@blueprints/ai-gateway",
+  "version": "0.1.0",
+  "description": "AI Gateway: roteamento por tarefa, fallback entre providers, streaming SSE, orçamento por tenant e medição de custo real.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/app.ts",
+    "./app": "./src/app.ts",
+    "./config": "./src/config.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@blueprints/ai-sdk": "0.1.0",
+    "@blueprints/kernel": "0.1.0"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "start": "node src/server.ts",
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

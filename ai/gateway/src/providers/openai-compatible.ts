@@ -1,0 +1,331 @@
+/**
+ * Adaptador OpenAI-compatible.
+ *
+ * OpenRouter, vLLM, Ollama, LM Studio, Together e outros falam este dialeto. Um adaptador
+ * cobre todos eles — o que muda é `base_url`. É literalmente o que o ADR-0002 afirma:
+ * OpenRouter é **um** adaptador, não o centro da arquitetura.
+ *
+ * @module @blueprints/ai-gateway/providers/openai-compatible
+ */
+
+import type { CanonicalMessage, StreamEvent, Usage } from '@blueprints/ai-sdk/types';
+import { AppError, isAppError, validationFailed } from '@blueprints/kernel/errors';
+
+import type { FinishReason, ProviderAdapter, ProviderChatResult, ProviderRequest } from './types.ts';
+
+export interface OpenAiCompatibleOptions {
+  readonly id: string;
+  readonly base_url: string;
+  readonly api_key: string;
+  readonly extra_headers?: Readonly<Record<string, string>>;
+  readonly timeout_ms?: number;
+  readonly fetch?: typeof fetch;
+}
+
+const FINISH_REASONS: Readonly<Record<string, FinishReason>> = {
+  stop: 'stop',
+  length: 'length',
+  tool_calls: 'tool_calls',
+  content_filter: 'content_filter',
+};
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function asNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function finishReasonOf(raw: unknown): FinishReason {
+  return typeof raw === 'string' ? (FINISH_REASONS[raw] ?? 'stop') : 'stop';
+}
+
+/**
+ * Achata `CanonicalMessage` no formato `{role, content}` do dialeto OpenAI.
+ *
+ * Perdas são explícitas, não silenciosas:
+ * - áudio só passa se houver `transcript` (quem transcreve é `ai/channels`);
+ * - `file` exige extração de texto antes (`ai/rag-engine`) — o chat não é lugar de binário.
+ */
+export function toOpenAiMessages(messages: readonly CanonicalMessage[]): unknown[] {
+  const out: unknown[] = [];
+
+  for (const message of messages) {
+    const parts: unknown[] = [];
+    const extras: unknown[] = [];
+
+    for (const part of message.content) {
+      switch (part.type) {
+        case 'text':
+          parts.push({ type: 'text', text: part.text });
+          break;
+        case 'image':
+          parts.push({ type: 'image_url', image_url: { url: part.url } });
+          break;
+        case 'audio':
+          if (part.transcript === undefined || part.transcript.length === 0) {
+            throw validationFailed([
+              {
+                field: 'messages',
+                issue: 'audio exige transcript: transcreva no adaptador de canal (ai/channels)',
+              },
+            ]);
+          }
+          parts.push({ type: 'text', text: part.transcript });
+          break;
+        case 'file':
+          throw validationFailed([
+            {
+              field: 'messages',
+              issue: 'file exige extração de texto (ai/rag-engine) antes de ir ao chat',
+            },
+          ]);
+        case 'tool_call':
+          extras.push({
+            role: 'assistant',
+            content: null,
+            tool_calls: [
+              {
+                id: part.id,
+                type: 'function',
+                function: { name: part.name, arguments: JSON.stringify(part.arguments) },
+              },
+            ],
+          });
+          break;
+        case 'tool_result':
+          extras.push({ role: 'tool', tool_call_id: part.tool_call_id, content: part.content });
+          break;
+      }
+    }
+
+    if (parts.length > 0) {
+      const allText = parts.every((part) => (part as { type: string }).type === 'text');
+      out.push({
+        role: message.role,
+        content: allText ? parts.map((part) => asString((part as { text?: string }).text)).join('\n') : parts,
+      });
+    }
+    out.push(...extras);
+  }
+
+  return out;
+}
+
+/** Custo vem do provider (`cost` no OpenRouter). Não estimamos por tabela própria. */
+export function mapUsage(raw: unknown): Usage {
+  const record = asRecord(raw);
+  if (record === undefined) return { input_tokens: 0, output_tokens: 0, cost_usd: 0 };
+
+  return {
+    input_tokens: asNumber(record['prompt_tokens']),
+    output_tokens: asNumber(record['completion_tokens']),
+    cost_usd: asNumber(record['cost']) || asNumber(record['total_cost']),
+  };
+}
+
+async function mapHttpError(providerId: string, response: Response): Promise<AppError> {
+  const detail = (await response.text().catch(() => '')).slice(0, 300);
+  const base = { cause: detail };
+
+  switch (response.status) {
+    case 400:
+    case 422:
+      return new AppError('bad_request', `provider ${providerId} rejeitou a requisição`, {
+        ...base,
+        publicMessage: 'Requisição inválida para o modelo selecionado.',
+      });
+    case 401:
+    case 403:
+      // Credencial de provider quebrada é problema nosso, não do cliente.
+      return new AppError('upstream_error', `provider ${providerId} recusou as credenciais`, {
+        ...base,
+        publicMessage: 'Serviço de IA indisponível no momento.',
+      });
+    case 404:
+      return new AppError('upstream_error', `provider ${providerId} não encontrou o modelo`, {
+        ...base,
+        publicMessage: 'Modelo indisponível no momento.',
+      });
+    case 429:
+      return new AppError('rate_limited', `provider ${providerId} limitou a taxa`, {
+        ...base,
+        publicMessage: 'Muitas requisições. Tente novamente em instantes.',
+      });
+    default:
+      return new AppError('upstream_error', `provider ${providerId} respondeu ${response.status}`, {
+        ...base,
+        publicMessage: 'Serviço de IA indisponível no momento.',
+      });
+  }
+}
+
+export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions): ProviderAdapter {
+  const doFetch = options.fetch ?? fetch;
+  const timeoutMs = options.timeout_ms ?? 60_000;
+  const endpoint = `${options.base_url.replace(/\/+$/, '')}/chat/completions`;
+
+  function headers(stream: boolean): Record<string, string> {
+    return {
+      'content-type': 'application/json',
+      accept: stream ? 'text/event-stream' : 'application/json',
+      authorization: `Bearer ${options.api_key}`,
+      ...(options.extra_headers ?? {}),
+    };
+  }
+
+  function bodyOf(request: ProviderRequest, stream: boolean): Record<string, unknown> {
+    return {
+      model: request.model,
+      messages: toOpenAiMessages(request.messages),
+      ...(stream ? { stream: true, stream_options: { include_usage: true } } : { stream: false }),
+      ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
+      ...(request.max_tokens === undefined ? {} : { max_tokens: request.max_tokens }),
+      ...(request.response_format === undefined ? {} : { response_format: request.response_format }),
+      ...(request.tools === undefined
+        ? {}
+        : {
+            tools: request.tools.map((tool) => ({
+              type: 'function',
+              function: { name: tool.name, description: tool.description, parameters: tool.parameters },
+            })),
+          }),
+    };
+  }
+
+  async function post(request: ProviderRequest, stream: boolean): Promise<Response> {
+    const signal = request.signal ?? AbortSignal.timeout(timeoutMs);
+    let response: Response;
+
+    try {
+      response = await doFetch(endpoint, {
+        method: 'POST',
+        headers: headers(stream),
+        body: JSON.stringify(bodyOf(request, stream)),
+        signal,
+      });
+    } catch (error) {
+      if (isAppError(error)) throw error;
+      throw new AppError('upstream_error', `falha de rede ao chamar ${options.id}`, {
+        publicMessage: 'Serviço de IA indisponível no momento.',
+        cause: error,
+      });
+    }
+
+    if (!response.ok) throw await mapHttpError(options.id, response);
+    return response;
+  }
+
+  async function chat(request: ProviderRequest): Promise<ProviderChatResult> {
+    const started = performance.now();
+    const response = await post(request, false);
+    const payload = asRecord(await response.json().catch(() => undefined));
+
+    if (payload === undefined) {
+      throw new AppError('upstream_error', `provider ${options.id} retornou corpo inválido`);
+    }
+
+    const choices = payload['choices'];
+    const first = Array.isArray(choices) ? asRecord(choices[0]) : undefined;
+    const message = first === undefined ? undefined : asRecord(first['message']);
+
+    if (message === undefined) {
+      throw new AppError('upstream_error', `provider ${options.id} retornou resposta sem message`);
+    }
+
+    return {
+      model: asString(payload['model']) || request.model,
+      message: { role: 'assistant', content: [{ type: 'text', text: asString(message['content']) }] },
+      finish_reason: finishReasonOf(first?.['finish_reason']),
+      usage: mapUsage(payload['usage']),
+      latency_ms: Math.round(performance.now() - started),
+    };
+  }
+
+  async function* stream(request: ProviderRequest): AsyncGenerator<StreamEvent, void, undefined> {
+    const response = await post(request, true);
+
+    if (response.body === null) {
+      throw new AppError('upstream_error', `provider ${options.id} não retornou corpo em streaming`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let model = request.model;
+    let id = `chatcmpl_${Date.now()}`;
+    let usage: Usage | undefined;
+
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let boundary = buffer.indexOf('\n\n');
+        while (boundary !== -1) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          boundary = buffer.indexOf('\n\n');
+
+          const data = frame
+            .split('\n')
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice(5).trim())
+            .join('');
+
+          if (data.length === 0) continue;
+
+          if (data === '[DONE]') {
+            if (usage !== undefined) yield { type: 'usage', usage };
+            yield { type: 'done', id, model };
+            return;
+          }
+
+          let chunk: Record<string, unknown> | undefined;
+          try {
+            chunk = asRecord(JSON.parse(data));
+          } catch {
+            continue;
+          }
+          if (chunk === undefined) continue;
+
+          const error = asRecord(chunk['error']);
+          if (error !== undefined) {
+            yield {
+              type: 'error',
+              code: 'upstream_error',
+              message: asString(error['message']) || 'erro do provider',
+            };
+            return;
+          }
+
+          model = asString(chunk['model']) || model;
+          id = asString(chunk['id']) || id;
+          if (chunk['usage'] !== undefined) usage = mapUsage(chunk['usage']);
+
+          const choices = chunk['choices'];
+          const first = Array.isArray(choices) ? asRecord(choices[0]) : undefined;
+          const delta = first === undefined ? undefined : asRecord(first['delta']);
+          const text = delta === undefined ? '' : asString(delta['content']);
+          if (text.length > 0) yield { type: 'delta', text };
+        }
+      }
+
+      // Provider fechou sem [DONE]: ainda é um stream válido, mas contabilizamos o usage.
+      if (usage !== undefined) yield { type: 'usage', usage };
+      yield { type: 'done', id, model };
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  }
+
+  return { id: options.id, supports_streaming: true, chat, stream };
+}
