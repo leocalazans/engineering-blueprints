@@ -79,3 +79,92 @@ test('validate: corpo não-objeto é bad shape, mas código continua validation_
     (error: unknown) => error instanceof AppError && error.code === 'validation_failed',
   );
 });
+
+test('validate: temperature/max_tokens fora do contrato são rejeitados, não repassados', () => {
+  for (const extra of [
+    { temperature: 'quente' },
+    { temperature: 99 },
+    { temperature: -0.1 },
+    { max_tokens: -5 },
+    { max_tokens: 1.5 },
+    { max_tokens: 'muitos' },
+  ]) {
+    const issues = issuesOf({ ...base, ...extra });
+    assert.equal(issues.length, 1, JSON.stringify(extra));
+  }
+
+  const ok = parseChatRequest({ ...base, temperature: 0.7, max_tokens: 256 });
+  assert.equal(ok.temperature, 0.7);
+  assert.equal(ok.max_tokens, 256);
+});
+
+test('validate: request_id e metadata sobrevivem à borda (não são descartados)', () => {
+  const request = parseChatRequest({
+    ...base,
+    request_id: 'req_do_cliente',
+    metadata: { origem: 'web' },
+  });
+  assert.equal(request.request_id, 'req_do_cliente');
+  assert.deepEqual(request.metadata, { origem: 'web' });
+
+  assert.equal(issuesOf({ ...base, request_id: 42 })[0]?.field, 'request_id');
+  assert.equal(issuesOf({ ...base, metadata: { n: 1 } })[0]?.field, 'metadata');
+});
+
+test('validate: canal da mensagem canônica é preservado e validado', () => {
+  const request = parseChatRequest({
+    model: 'auto',
+    messages: [
+      {
+        role: 'user',
+        channel: 'whatsapp',
+        channel_user_id: '5511999999999',
+        created_at: '2026-11-30T12:00:00.000Z',
+        content: [{ type: 'text', text: 'oi' }],
+      },
+    ],
+  });
+  assert.equal(request.messages[0]?.channel, 'whatsapp');
+  assert.equal(request.messages[0]?.channel_user_id, '5511999999999');
+
+  const issues = issuesOf({
+    model: 'auto',
+    messages: [{ role: 'user', channel: 'sms', content: [{ type: 'text', text: 'oi' }] }],
+  });
+  assert.equal(issues[0]?.field, 'messages[0].channel');
+});
+
+test('validate: is_error de tool_result e duration_s de áudio são preservados', () => {
+  const request = parseChatRequest({
+    model: 'auto',
+    messages: [
+      {
+        role: 'tool',
+        content: [{ type: 'tool_result', tool_call_id: 'c1', content: 'falhou', is_error: true }],
+      },
+      {
+        role: 'user',
+        content: [{ type: 'audio', url: 'https://cdn/a.ogg', transcript: 'oi', duration_s: 3.5 }],
+      },
+    ],
+  });
+
+  const toolPart = request.messages[0]?.content[0];
+  assert.equal(toolPart?.type === 'tool_result' ? toolPart.is_error : undefined, true);
+  const audioPart = request.messages[1]?.content[0];
+  assert.equal(audioPart?.type === 'audio' ? audioPart.duration_s : undefined, 3.5);
+});
+
+test('validate: json_schema sem schema/name é rejeitado na borda', () => {
+  const issues = issuesOf({ ...base, response_format: { type: 'json_schema' } });
+  assert.deepEqual(
+    issues.map((i) => i.field).sort(),
+    ['response_format.name', 'response_format.schema'],
+  );
+
+  const ok = parseChatRequest({
+    ...base,
+    response_format: { type: 'json_schema', name: 'resumo', schema: { type: 'object' } },
+  });
+  assert.equal(ok.response_format?.name, 'resumo');
+});

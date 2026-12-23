@@ -2,6 +2,9 @@
 
 Instruções para agentes de IA (e humanos novos) que trabalham neste repositório.
 Este arquivo é normativo. Se você é um agente, leia inteiro antes de editar.
+Índice curto para IAs: [`llms.txt`](./llms.txt); regras completas: [`llms-full.txt`](./llms-full.txt);
+skill de uso: [`skills/engineering-blueprints/SKILL.md`](./skills/engineering-blueprints/SKILL.md).
+Se houver divergência entre esses arquivos e este, **este arquivo e o código vencem** — e corrija o divergente.
 
 ## O que este repositório é
 
@@ -65,3 +68,8 @@ Nunca declare uma tarefa concluída só porque o arquivo foi escrito: **rode `np
 - Não copie código de `kernel` para dentro de um template "para simplificar" — é exatamente
   o drift que o repositório existe para evitar.
 - Não marque `✅` em algo sem teste verde.
+- Não infle status em README/ROADMAP/`llms*.txt`: 📐 é especificação sem código, 💤 é só
+  interface definida. Se um README promete o que não existe, corrija a promessa — não finja pronto.
+- O design system irmão é o **AETHER**, publicado no npm como `aether-ds`
+  (https://aether-ten-hazel.vercel.app). Não recrie tokens/componentes que ele já entrega;
+  e não afirme integração com Vue/Svelte/Angular/Laravel sem código que a prove.

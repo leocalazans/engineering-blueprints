@@ -23,7 +23,8 @@ Opções de new:
   --template <nome>   obrigatório (veja \`bp list\`)
   --with-ai           adiciona integração com o AI Gateway
   --force             sobrescreve diretório não vazio
-  --no-install        não roda npm install
+  --no-install        aceito por compatibilidade (o bp nunca instala:
+                      npm install é o passo explícito seguinte)
 
 Exemplos:
   bp new ../meu-saas --template react --with-ai
@@ -36,12 +37,21 @@ function parseArgs(argv) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    if (arg.startsWith('--template=')) {
+      options.template = arg.slice('--template='.length);
+      continue;
+    }
     switch (arg) {
       case '--template':
-      case '-t':
-        options.template = argv[i + 1];
+      case '-t': {
+        const value = argv[i + 1];
+        if (value === undefined || value.startsWith('-')) {
+          throw new Error('informe o nome do template: --template <nome>');
+        }
+        options.template = value;
         i += 1;
         break;
+      }
       case '--with-ai':
         options.withAi = true;
         break;
@@ -91,6 +101,7 @@ async function main() {
     const { options, positional } = parseArgs(rest);
     const targetArg = positional[0];
     if (!targetArg) throw new Error('informe o diretório do projeto: bp new <dir> --template <nome>');
+    if (positional.length > 1) throw new Error(`argumentos a mais: ${positional.slice(1).join(' ')}`);
     if (!options.template) throw new Error('informe o template: --template <nome>');
 
     const catalog = await loadCatalog(templatesDir);
@@ -107,7 +118,11 @@ async function main() {
     console.log(`  template: ${entry.name}${result.withAi ? ' (+ai)' : ''}`);
     console.log(`  arquivos: ${result.filesWritten}`);
     console.log('\nPróximos passos:');
-    console.log(result.withAi ? '  cd <dir> && cp .env.example .env   # configure AI_GATEWAY_URL' : '  cd <dir> && cp .env.example .env');
+    console.log(
+      result.withAi
+        ? `  cd ${targetArg} && cp .env.example .env   # configure VITE_AI_GATEWAY_URL / VITE_AI_APP_KEY`
+        : `  cd ${targetArg} && cp .env.example .env`,
+    );
     console.log('  npm install && npm run dev\n');
     return 0;
   }

@@ -11,6 +11,7 @@ import {
   defineEnv,                       // config tipada
   parseClaims, assertScope, assertTenant,  // auth
   createLogger,                    // log NDJSON
+  ok, err, tryCatch,               // result explícito
 } from '@blueprints/kernel';
 ```
 
@@ -40,6 +41,10 @@ Regras que o código garante e os testes provam:
 | `assertTenant` responde `not_found` (não revela existência) | `auth.test.ts` |
 | health distingue dependência crítica de não-crítica | `health.test.ts` |
 | log redige `password`/`token`/`api_key` em profundidade | `logger.test.ts` |
+| default de env inválido falha no boot igual a valor inválido | `env.test.ts` |
+| `method_not_allowed` é o code do 405 (code e status sempre concordam) | `errors.test.ts` |
+| check de health pode se declarar `degraded` sem lançar | `health.test.ts` |
+| `Result` captura throw/rejeição sem perder o erro | `result.test.ts` |
 
 ## Exemplo de uso (servidor)
 
@@ -51,11 +56,13 @@ const env = defineEnv({
 } as const);
 
 const log = createLogger({ service: 'api', version: '1.0.0' });
+const startedAt = performance.now(); // sem isto, uptime_s do relatório é sempre 0
 
 app.get(HEALTH_PATHS.readiness, async () => {
   const report = await healthReport({
     service: 'api',
     version: '1.0.0',
+    started_at: startedAt,
     checks: [{ name: 'db', run: (signal) => pingDb(env.DATABASE_URL, signal) }],
   });
   return { status: httpStatusForReport(report), body: report };

@@ -81,12 +81,14 @@ test('assertScope: all exige todos, any exige um', () => {
 test('assertTenant: tenant diferente responde como não encontrado (sem vazar existência)', () => {
   const c = claims();
   assert.doesNotThrow(() => assertTenant(c, 'tenant_a'));
+  // Code e status também são not_found: um 403 aqui revelaria que o recurso existe.
   assert.throws(
     () => assertTenant(c, 'tenant_b'),
     (error: unknown) =>
       error instanceof AppError &&
-      error.code === 'forbidden' &&
-      error.publicMessage === 'Recurso não encontrado.',
+      error.code === 'not_found' &&
+      error.status === 404 &&
+      error.message === 'Recurso não encontrado.',
   );
 });
 
@@ -101,4 +103,24 @@ test('expiração: compara com tolerância de relógio', () => {
     () => assertNotExpired(claims({ exp: NOW - 60 }), NOW),
     (error: unknown) => error instanceof AppError && error.code === 'unauthorized',
   );
+});
+
+test('scopeMatches: wildcard não concede ação vazia nem prefixo vazio', () => {
+  assert.equal(scopeMatches('reports:*', 'reports:'), false);
+  assert.equal(scopeMatches(':*', ':read'), false);
+  assert.equal(scopeMatches('reports:*', 'reports:read:extra'), true);
+});
+
+test('claims: payload array, iat não-finito e scope vazio são unauthorized', () => {
+  for (const payload of [
+    [],
+    { sub: 'u', tenant_id: 't', exp: NOW, iss: 'i', iat: Number.NaN },
+    { sub: 'u', tenant_id: 't', exp: NOW, iss: 'i', scopes: [''] },
+    { sub: '  ', tenant_id: 't', exp: NOW, iss: 'i' },
+  ]) {
+    assert.throws(
+      () => parseClaims(payload),
+      (error: unknown) => error instanceof AppError && error.code === 'unauthorized',
+    );
+  }
 });

@@ -9,6 +9,7 @@
 
 import { createServer } from 'node:http';
 
+import { toEnvelope } from '@blueprints/kernel/errors';
 import { createLogger } from '@blueprints/kernel/logger';
 
 import { createGateway } from './app.ts';
@@ -16,6 +17,14 @@ import { loadConfig } from './config.ts';
 import { createOpenAiCompatibleProvider } from './providers/openai-compatible.ts';
 import type { ProviderAdapter } from './providers/types.ts';
 import { createMemoryLedger } from './usage.ts';
+
+// `cp .env.example .env` precisa funcionar: carrega o .env do diretório atual
+// quando existir (variáveis já no ambiente têm precedência, loadEnvFile não sobrescreve).
+try {
+  process.loadEnvFile();
+} catch {
+  // Sem .env: configuração vem só do ambiente (container/CI).
+}
 
 const config = loadConfig();
 const logger = createLogger({ service: 'ai-gateway', version: config.service_version, level: config.log_level });
@@ -36,8 +45,17 @@ const server = createServer((req, res) => {
   void handler(req, res).catch((error: unknown) => {
     logger.error('falha não tratada no handler', { error });
     if (!res.headersSent) {
+      // Mesmo envelope do resto do ecossistema, mesmo no erro não tratado.
       res.writeHead(500, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: { code: 'internal_error', message: 'Erro interno.' } }));
+      res.end(
+        JSON.stringify(
+          toEnvelope(error, {
+            service: 'ai-gateway',
+            version: config.service_version,
+            request_id: 'req_unhandled',
+          }),
+        ),
+      );
     } else if (!res.writableEnded) {
       res.end();
     }

@@ -27,7 +27,7 @@ Não é orquestrador de agentes, não faz RAG, não treina modelo. Isso é `ai/r
 | Existe pronto? | Trade-off |
 |---|---|
 | LiteLLM, Portkey, OpenRouter BYOK | resolvem, mas você herda o modelo de dados deles |
-| este gateway | ~1.100 linhas, 47 testes, custo/tenant e fallback **legíveis e auditáveis** |
+| este gateway | ~1.870 linhas, 77 testes, custo/tenant e fallback **legíveis e auditáveis** |
 
 ## Endpoints
 
@@ -58,7 +58,7 @@ Toda resposta de erro usa o envelope do kernel:
 
 ```bash
 cp .env.example .env       # configure OPENROUTER_API_KEY ou LOCAL_BASE_URL
-npm run dev                # node --watch src/server.ts (porta 8080)
+npm run dev                # node --watch src/server.ts (porta 8080; .env é carregado se existir)
 ```
 
 ```bash
@@ -113,9 +113,12 @@ modelo no meio de uma frase.
 
 ## Orçamento por tenant
 
-`GATEWAY_KEYS` define `budget_usd` por chave. O gateway soma o gasto do **mês corrente**
-(UTC) e responde `402 quota_exceeded` **antes** de chamar o provider quando
-`gasto + reserva > teto`. `budget_usd: 0` desliga o teto (só dev).
+`GATEWAY_KEYS` define `budget_usd` por chave (**obrigatório** — ausente reprova no boot,
+não vira teto infinito). O gateway soma o gasto do **mês corrente** (UTC) e responde
+`402 quota_exceeded` **antes** de chamar o provider quando `gasto + reserva > teto`, onde a
+reserva é o `budget.max_cost_usd` da requisição (0 se omitido). A reserva não é teto do
+custo real: o provider pode cobrar mais, e o custo real entra no ledger do mesmo jeito.
+`budget_usd: 0` desliga o teto (só dev).
 
 O custo vem do provider (`usage.cost` no OpenRouter). O gateway **não** estima por tabela
 própria: tabela de preço desatualizada mente com confiança.
@@ -163,7 +166,7 @@ texto é `ai/rag-engine`. Silenciar isso produz um modelo respondendo sobre um b
 ## Testes
 
 ```bash
-npm test        # 47 testes, node:test puro
+npm test        # 77 testes, node:test puro
 ```
 
 | Arquivo | Prova |
@@ -173,6 +176,8 @@ npm test        # 47 testes, node:test puro
 | `test/usage.test.ts` | custo por tenant/mês, agregação por modelo/task/app, sem drift de float |
 | `test/provider.test.ts` | mapeamento OpenAI, 429/401, SSE partido entre chunks, erro no meio do stream |
 | `test/app.test.ts` | HTTP real: 401, 402 antes do provider, fallback, SSE, allowlist, 405, health |
+| `test/config.test.ts` | boot: budget obrigatório, chave duplicada, base_url inválida reprova |
+| `test/http.test.ts` | request_id seguro, Bearer case-insensitive, limite de corpo |
 
 Os testes de `app.test.ts` sobem um servidor em porta efêmera e usam `fetch` de verdade —
 não mockam o roteador.
@@ -183,4 +188,5 @@ não mockam o roteador.
 - Ledger persistente + métricas Prometheus/OTel (`/metrics`).
 - Rate limit por chave (o teto de custo não impede rajada).
 - Retry com backoff no mesmo provider antes de trocar (hoje: uma tentativa por candidato).
-- Montagem de `tool_calls` em streaming (hoje o stream só entrega texto).
+- Montagem de `tool_calls` em streaming (hoje o stream só entrega texto; fora do stream,
+  `tool_calls` já viram parts canônicas `tool_call`).

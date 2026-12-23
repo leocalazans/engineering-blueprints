@@ -1,6 +1,9 @@
 # Architecture Blueprints
 
-Arquiteturas de referência — **documento + exemplo executável**, não slide.
+Arquiteturas de referência — hoje **só documento** (📐): problema, decisão, custo aceito e
+"quando não usar" por padrão. O exemplo executável de cada um ainda não existe; é o que
+separa 📐 de ✅ aqui (ver o checklist no fim). Não trate nenhum destes como código pronto
+para copiar.
 
 Cada padrão declara: o problema que resolve, o que custa, como falha e **quando não usar**.
 Sem isso, "arquitetura" é decoração.

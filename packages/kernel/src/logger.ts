@@ -29,7 +29,8 @@ export interface LoggerOptions {
   readonly now?: () => Date;
 }
 
-const SENSITIVE_KEY = /pass(word)?|secret|token|auth|api[_-]?key|credential|cookie|session/i;
+const SENSITIVE_KEY =
+  /pass(word|wd)?|secret|token|auth|api[_-]?key|private[_-]?key|access[_-]?key|credential|cookie|session|bearer/i;
 const MAX_DEPTH = 4;
 
 export function redact(fields: LogFields): LogFields {
@@ -40,8 +41,16 @@ function redactObject(value: unknown, depth: number): unknown {
   if (depth > MAX_DEPTH) return '[depth]';
   if (Array.isArray(value)) return value.map((item) => redactObject(item, depth + 1));
   if (value instanceof Error) {
-    return { name: value.name, message: value.message, stack: value.stack };
+    const code = (value as { code?: unknown }).code;
+    return {
+      name: value.name,
+      message: value.message,
+      stack: value.stack,
+      ...(typeof code === 'string' ? { code } : {}),
+      ...(value.cause === undefined ? {} : { cause: redactObject(value.cause, depth + 1) }),
+    };
   }
+  if (typeof value === 'bigint') return value.toString();
   if (typeof value === 'object' && value !== null) {
     const out: Record<string, unknown> = {};
     for (const [key, inner] of Object.entries(value)) {
@@ -61,13 +70,15 @@ export function createLogger(options: LoggerOptions): Logger {
 
   function emit(level: LogLevel, bound: LogFields, msg: string, fields?: LogFields): void {
     if (SEVERITY[level] < minLevel) return;
+    // Campos do chamador primeiro: o contrato da linha (level/time/service/
+    // version/msg) nunca é sobrescrito por um campo com o mesmo nome.
     const record = {
+      ...redact({ ...bound, ...(fields ?? {}) }),
       level,
       time: now().toISOString(),
       service: options.service,
       version: options.version,
       msg,
-      ...redact({ ...bound, ...(fields ?? {}) }),
     };
     sink(JSON.stringify(record));
   }

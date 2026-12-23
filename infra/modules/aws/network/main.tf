@@ -173,6 +173,10 @@ resource "aws_iam_role" "flow" {
 }
 
 data "aws_iam_policy_document" "flow_write" {
+  # count espelha o log group: sem isto, enable_flow_logs=false quebra o plan
+  # ao referenciar aws_cloudwatch_log_group.flow[0] inexistente.
+  count = var.enable_flow_logs ? 1 : 0
+
   statement {
     actions = [
       "logs:CreateLogStream",
@@ -189,7 +193,7 @@ resource "aws_iam_role_policy" "flow" {
 
   name   = "${var.name}-flow-logs"
   role   = aws_iam_role.flow[0].id
-  policy = data.aws_iam_policy_document.flow_write.json
+  policy = data.aws_iam_policy_document.flow_write[0].json
 }
 
 resource "aws_flow_log" "this" {

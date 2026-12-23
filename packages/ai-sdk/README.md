@@ -48,6 +48,11 @@ interface CanonicalMessage {
 | streaming preserva ordem `delta → usage → done` | `client.test.ts` |
 | frame SSE inválido vira evento `error`, não exceção | `client.test.ts` |
 | `authorization` enviado é a chave da app | `client.test.ts` |
+| envelope com `code` fora do kernel vira `upstream_error` | `client.test.ts` |
+| erro preserva `request_id` do envelope e `Retry-After` | `client.test.ts` |
+| 200 com corpo fora do contrato vira `upstream_error` | `client.test.ts` |
+| falha de rede no stream vira `upstream_error` igual ao `chat` | `client.test.ts` |
+| SSE com CRLF e frame final sem linha em branco não perde evento | `client.test.ts` |
 
 ## O que este pacote **não** faz
 

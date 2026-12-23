@@ -1,6 +1,6 @@
 # AGENTS.md — {{project_title}} (Vue)
 
-Status: **stub**. Se você foi convidado a implementar, siga o README deste diretório.
+Status: **stub especificado (📐)** — só manifesto, README e este arquivo; nenhum código. Não afirme que o template roda. Se você foi convidado a implementar, siga o README deste diretório.
 
 ## Invariantes (valem para o template inteiro)
 

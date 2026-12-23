@@ -1,19 +1,9 @@
 /*
- * Tokens visuais mínimos — substitua pelo pacote do AETHER quando ele estiver publicado.
- * A ideia é que o blueprint já nasça com a linguagem visual do ecossistema.
+ * Só layout. Cor, fonte, raio e espaçamento vêm dos tokens semânticos do
+ * AETHER (--aet-*), importados de `aether-ds/css` em src/main.tsx.
+ * Nenhum hex literal aqui: se precisar de uma cor, ela já tem token —
+ * confira em `aether-ds/manifest` / tokens do pacote antes de inventar.
  */
-:root {
-  --bg: #0b0d12;
-  --surface: #141821;
-  --border: #232936;
-  --text: #e7ecf3;
-  --muted: #93a0b5;
-  --accent: #6ee7b7;
-  --danger: #f87171;
-  --radius: 14px;
-  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: ui-monospace, 'Cascadia Code', Menlo, monospace;
-}
 
 * {
   box-sizing: border-box;
@@ -22,81 +12,62 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(1200px 600px at 20% -10%, #1b2537 0%, var(--bg) 55%);
-  color: var(--text);
-  font-family: var(--font);
-  line-height: 1.55;
+  background: var(--aet-color-bg);
+  color: var(--aet-color-text);
+  font-family: var(--aet-font-sans);
+  font-size: var(--aet-size-md);
+  line-height: var(--aet-leading-normal);
 }
 
 .shell {
   max-width: 52rem;
   margin: 0 auto;
-  padding: 4rem 1.5rem;
+  padding: var(--aet-space-16) var(--aet-space-6);
   display: grid;
-  gap: 2rem;
+  gap: var(--aet-space-8);
 }
 
 .eyebrow {
   margin: 0;
-  color: var(--accent);
-  font-size: 0.75rem;
+  color: var(--aet-color-accent);
+  font-size: var(--aet-size-xs);
+  font-weight: var(--aet-weight-semibold);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 h1 {
-  margin: 0.4rem 0 0.8rem;
-  font-size: clamp(2rem, 5vw, 2.8rem);
+  margin: var(--aet-space-2) 0 var(--aet-space-3);
+  font-family: var(--aet-font-display);
+  font-size: var(--aet-size-display);
+  line-height: var(--aet-leading-tight);
   letter-spacing: -0.02em;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--aet-size-lg);
 }
 
 .lede,
 .muted {
-  color: var(--muted);
+  color: var(--aet-color-text-muted);
 }
 
-.card {
-  background: color-mix(in oklab, var(--surface) 88%, transparent);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.5rem;
-  backdrop-filter: blur(12px);
-}
-
-.badge {
-  display: inline-block;
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  border: 1px solid var(--border);
-}
-
-.badge--ok {
-  color: var(--accent);
-  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
-}
-
-.badge--degraded {
-  color: #fbbf24;
-}
-
-.badge--down {
-  color: var(--danger);
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: var(--aet-space-3);
+  margin: 0;
 }
 
 .checks {
-  margin: 0.75rem 0 0;
-  padding-left: 1.1rem;
-  color: var(--muted);
-}
-
-.alert {
-  border-left: 3px solid var(--danger);
-  padding-left: 0.9rem;
+  margin: var(--aet-space-3) 0 0;
+  padding-left: var(--aet-space-4);
+  color: var(--aet-color-text-muted);
 }
 
 code {
-  font-family: var(--mono);
+  font-family: var(--aet-font-mono);
   font-size: 0.9em;
 }

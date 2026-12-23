@@ -5,6 +5,10 @@ A camada **Foundation**: o que vale para todos os módulos, independente de ling
 Estes documentos são curtos de propósito. Se uma regra não cabe em 5 linhas, ela provavelmente
 é uma decisão de arquitetura e pertence a um [ADR](../docs/adr).
 
+Status: ✅ como documentação (os 12 documentos abaixo existem). Não há workflow de CI
+reutilizável aqui dentro — o CI do repositório é o `azure-pipelines.yml` da raiz
+(ver [`docs/ci.md`](../docs/ci.md)); os templates de documentação apenas o referenciam.
+
 | Área | Documento |
 |---|---|
 | Convenções | [naming](./conventions/naming.md) · [commits](./conventions/commits.md) · [git-flow](./conventions/git-flow.md) · [versionamento](./conventions/versioning.md) |

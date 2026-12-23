@@ -1,0 +1,77 @@
+# Engineering Blueprints
+
+> Plataforma de padrões de engenharia (monorepo, MIT): kernel de contratos compartilhado,
+> templates de aplicação, arquiteturas de referência, IaC Terraform e camada de IA.
+> Não é um catálogo de templates prontos: parte é código testado, parte é especificação
+> honesta. Regra do repositório: um módulo só é ✅ com teste verde.
+> Design system irmão: AETHER, publicado no npm como `aether-ds` (83 componentes),
+> site https://aether-ten-hazel.vercel.app — consumido pelo template React.
+
+## Status honesto (não infle)
+
+- ✅ `packages/kernel` — contratos: envelope de erro, health (`/healthz`, `/readyz`),
+  env tipado, claims de auth (`sub`, `tenant_id`, `scopes`, `exp`, `iss`), logger, Result.
+- ✅ `packages/ai-sdk` — `CanonicalMessage`, `ChatRequest`/`ChatResponse`, `StreamEvent`,
+  cliente do gateway (`chat`, `chatStream` SSE).
+- ✅ `cli` (`bp`) — `bp list`, `bp new <dir> --template <nome> [--with-ai] [--force]`.
+- ✅ `templates/react` — Vite + React + TypeScript, envelope de erro, health,
+  overlay `--with-ai` (streaming via gateway), AETHER (`aether-ds`).
+- ✅ `ai/gateway` — `POST /v1/chat` (JSON e SSE), `GET /v1/models`, `GET /v1/usage`,
+  fallback entre providers OpenAI-compatible (OpenRouter, vLLM/Ollama local),
+  orçamento por tenant. Ledger de uso ainda em memória.
+- 🚧 `infra/modules/aws/network` + `infra/stacks/aws/dev` — Terraform real
+  (VPC, subnets, NAT, flow logs), validado com `terraform validate` no CI;
+  nenhum `apply` em conta real.
+- 📐 `templates/vue`, `templates/svelte`, `templates/angular`, `templates/laravel` —
+  stubs: só `.blueprint.json` + README + AGENTS.md. `bp new` gera esse esqueleto
+  documentado, NÃO um app (sem `package.json`/`composer.json`, sem código).
+- 📐 `architecture/*` (modular-monolith, hexagonal, saas-multitenant, event-driven,
+  serverless, microservices) — um README por padrão; sem exemplo executável.
+- 📐 `ai/rag-engine`, `ai/channels`, `ai/fine-tuning-lab` — só README (pipeline/contrato).
+  `ai/eval` — README + `datasets/example.jsonl` de exemplo; sem runner.
+- 💤 Infra GCP/Azure/OCI/Alibaba e demais módulos AWS — só a interface de módulo
+  definida em `infra/README.md`; os diretórios nem existem.
+- ✅ `standards/` — 12 documentos de convenções/qualidade/governança/templates.
+  `docs/adr/` — ADR 0001, 0002, 0003 (accepted). CI: Azure Pipelines
+  (`azure-pipelines.yml`); GitHub Actions desativado por billing.
+
+Legenda: ✅ funcional e testado · 🚧 código real sem prova completa ·
+📐 especificado (documento/contrato, sem código) · 💤 só interface definida.
+
+## Comandos (node >= 24)
+
+```bash
+npm install
+npm run verify              # typecheck + testes de todos os workspaces
+npm run bp -- list          # catálogo de templates e status
+npm run bp -- new ../meu-app --template react --with-ai
+```
+
+`--with-ai` em template sem overlay (vue/svelte/angular/laravel) gera apenas um
+`AI-INTEGRATION.md` de aviso. IA é opt-in, nunca padrão.
+
+## Regras que não se quebram (resumo)
+
+1. Um único envelope de erro (`packages/kernel/src/errors.ts`) e um único formato
+   de health (`packages/kernel/src/health.ts`). Não invente formato paralelo.
+2. Claims de auth só no vocabulário do kernel: `sub`, `tenant_id`, `scopes`, `exp`, `iss`.
+3. Nenhum app conhece provider de modelo: só `/v1` do gateway, via `ai-sdk`.
+   Chave de provider nunca vai para o front; no front só a chave da aplicação.
+4. TypeScript sem emissão de sintaxe (`erasableSyntaxOnly`): sem `enum`, `namespace`,
+   `private` em parâmetro. Imports relativos com extensão `.ts`.
+5. Zero dependência de runtime em `kernel` e `ai-sdk` (só `node:*`). Testes com
+   `node:test`, sem Jest/Vitest nos pacotes.
+6. Nada de segredo versionado: só `.env.example` / `*.tfvars.example`.
+7. Não copie código do kernel para dentro de template; implemente o adaptador.
+8. Não marque ✅ sem teste verde, e não descreva 📐/💤 como pronto.
+
+## Documentos
+
+- [README](README.md): visão, famílias, matriz de status.
+- [AGENTS.md](AGENTS.md): instruções normativas para agentes (vence em divergência).
+- [llms-full.txt](llms-full.txt): regras completas e contratos para IAs.
+- [skills/engineering-blueprints/SKILL.md](skills/engineering-blueprints/SKILL.md):
+  skill para agentes usarem os blueprints.
+- [ROADMAP.md](ROADMAP.md): fases e o que falta, sem inflar.
+- [standards/](standards/README.md) · [docs/adr/](docs/adr/README.md) ·
+  [docs/ci.md](docs/ci.md) · [LICENSE](LICENSE) (MIT)

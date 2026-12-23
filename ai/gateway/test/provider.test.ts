@@ -276,3 +276,114 @@ test('provider: headers de app (referer/title) e bearer são enviados', async ()
   assert.equal(seen?.get('authorization'), 'Bearer sk-secret');
   assert.equal(seen?.get('x-title'), 'engineering-blueprints');
 });
+
+test('provider: usage negativo do provider não vira crédito no orçamento', () => {
+  assert.deepEqual(mapUsage({ prompt_tokens: -10, completion_tokens: 4, cost: -0.5 }), {
+    input_tokens: 0,
+    output_tokens: 4,
+    cost_usd: 0,
+  });
+});
+
+test('provider: tool_calls da resposta viram parts canônicas', async () => {
+  const provider = createOpenAiCompatibleProvider({
+    id: 'openrouter',
+    base_url: 'https://example.test/api/v1',
+    api_key: 'sk-test',
+    fetch: async () =>
+      Response.json({
+        model: 'm',
+        choices: [
+          {
+            message: {
+              role: 'assistant',
+              content: null,
+              tool_calls: [
+                { id: 'call_1', type: 'function', function: { name: 'buscar', arguments: '{"q":"x"}' } },
+              ],
+            },
+            finish_reason: 'tool_calls',
+          },
+        ],
+        usage: { prompt_tokens: 5, completion_tokens: 2, cost: 0.00001 },
+      }),
+  });
+
+  const result = await provider.chat(request);
+  assert.equal(result.finish_reason, 'tool_calls');
+  assert.deepEqual(result.message.content, [
+    { type: 'tool_call', id: 'call_1', name: 'buscar', arguments: { q: 'x' } },
+  ]);
+});
+
+test('provider: response_format json_schema é traduzido para o dialeto OpenAI', async () => {
+  let sentBody: Record<string, unknown> = {};
+  const provider = createOpenAiCompatibleProvider({
+    id: 'openrouter',
+    base_url: 'https://example.test/api/v1',
+    api_key: 'sk-test',
+    fetch: async (_input, init) => {
+      sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json({ choices: [{ message: { content: '{}' } }], usage: {} });
+    },
+  });
+
+  await provider.chat({
+    ...request,
+    response_format: { type: 'json_schema', name: 'resumo', schema: { type: 'object' } },
+  });
+
+  assert.deepEqual(sentBody['response_format'], {
+    type: 'json_schema',
+    json_schema: { name: 'resumo', schema: { type: 'object' } },
+  });
+});
+
+test('provider: api_key vazia omite Authorization (provider local sem auth)', async () => {
+  let seen: Headers | undefined;
+  const provider = createOpenAiCompatibleProvider({
+    id: 'local',
+    base_url: 'http://127.0.0.1:11434/v1',
+    api_key: '',
+    fetch: async (_input, init) => {
+      seen = new Headers(init?.headers);
+      return Response.json({ choices: [{ message: { content: 'ok' } }], usage: {} });
+    },
+  });
+
+  await provider.chat(request);
+  assert.equal(seen?.get('authorization'), null);
+});
+
+test('provider: vários tool_calls da mesma mensagem viram uma mensagem só', () => {
+  const messages = toOpenAiMessages([
+    {
+      role: 'assistant',
+      content: [
+        { type: 'text', text: 'vou buscar' },
+        { type: 'tool_call', id: 'c1', name: 'a', arguments: {} },
+        { type: 'tool_call', id: 'c2', name: 'b', arguments: {} },
+      ],
+    },
+  ]);
+
+  assert.equal(messages.length, 1);
+  const only = messages[0] as { content: unknown; tool_calls: unknown[] };
+  assert.equal(only.content, 'vou buscar');
+  assert.equal(only.tool_calls.length, 2);
+});
+
+test('provider: stream aceita CRLF e frame final sem linha em branco', async () => {
+  const body =
+    'data: {"choices":[{"delta":{"content":"oi"}}]}\r\n\r\n' +
+    'data: {"choices":[{}],"usage":{"prompt_tokens":1,"completion_tokens":1,"cost":0.000001}}';
+  const provider = createOpenAiCompatibleProvider({
+    id: 'openrouter',
+    base_url: 'https://example.test/api/v1',
+    api_key: 'sk-test',
+    fetch: async () => new Response(body, { status: 200 }),
+  });
+
+  const events = await collect(provider.stream(request));
+  assert.deepEqual(events.map((e) => e.type), ['delta', 'usage', 'done']);
+});

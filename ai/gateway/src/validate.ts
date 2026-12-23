@@ -9,13 +9,14 @@
 
 import type {
   CanonicalMessage,
+  Channel,
   ChatRequest,
   ContentPart,
   ResponseFormat,
   Role,
   ToolDefinition,
 } from '@blueprints/ai-sdk/types';
-import { ROLES } from '@blueprints/ai-sdk/types';
+import { CHANNELS, ROLES } from '@blueprints/ai-sdk/types';
 import type { ErrorDetail } from '@blueprints/kernel/errors';
 import { validationFailed } from '@blueprints/kernel/errors';
 
@@ -67,10 +68,14 @@ function parsePart(raw: unknown, index: number, issues: ErrorDetail[]): ContentP
       }
       if (type === 'audio') {
         const transcript = raw['transcript'];
+        const durationS = raw['duration_s'];
         return {
           type: 'audio',
           url,
           ...(typeof mimeType === 'string' ? { mime_type: mimeType } : {}),
+          ...(typeof durationS === 'number' && Number.isFinite(durationS) && durationS >= 0
+            ? { duration_s: durationS }
+            : {}),
           ...(typeof transcript === 'string' ? { transcript } : {}),
         };
       }
@@ -91,12 +96,17 @@ function parsePart(raw: unknown, index: number, issues: ErrorDetail[]): ContentP
       return { type: 'tool_call', id, name, arguments: args };
     }
     case 'tool_result': {
-      const { tool_call_id: callId, content } = raw;
+      const { tool_call_id: callId, content, is_error: isError } = raw;
       if (typeof callId !== 'string' || typeof content !== 'string') {
         issues.push({ field: `messages[${index}].content`, issue: 'tool_result exige tool_call_id e content' });
         return undefined;
       }
-      return { type: 'tool_result', tool_call_id: callId, content };
+      return {
+        type: 'tool_result',
+        tool_call_id: callId,
+        content,
+        ...(typeof isError === 'boolean' ? { is_error: isError } : {}),
+      };
     }
     default:
       issues.push({ field: `messages[${index}].content`, issue: `tipo de parte desconhecido: ${String(type)}` });
@@ -131,7 +141,22 @@ function parseMessages(raw: unknown, issues: ErrorDetail[]): readonly CanonicalM
       if (parsed !== undefined) parts.push(parsed);
     }
     if (parts.length === 0) return;
-    out.push({ role: item['role'], content: parts });
+
+    // Rastreio multicanal da mensagem canônica: preserva, não descarta em silêncio.
+    const channel = item['channel'];
+    if (channel !== undefined && !(CHANNELS as readonly string[]).includes(channel as string)) {
+      issues.push({ field: `messages[${index}].channel`, issue: `deve ser um de: ${CHANNELS.join(', ')}` });
+      return;
+    }
+    const channelUserId = item['channel_user_id'];
+    const createdAt = item['created_at'];
+    out.push({
+      role: item['role'],
+      content: parts,
+      ...(channel === undefined ? {} : { channel: channel as Channel }),
+      ...(typeof channelUserId === 'string' ? { channel_user_id: channelUserId } : {}),
+      ...(typeof createdAt === 'string' ? { created_at: createdAt } : {}),
+    });
   });
 
   return out;
@@ -172,6 +197,14 @@ function parseResponseFormat(raw: unknown, issues: ErrorDetail[]): ResponseForma
   }
   const schema = raw['schema'];
   const name = raw['name'];
+  if (type === 'json_schema') {
+    if (!isRecord(schema)) {
+      issues.push({ field: 'response_format.schema', issue: 'obrigatório para json_schema (objeto)' });
+    }
+    if (typeof name !== 'string' || name.length === 0) {
+      issues.push({ field: 'response_format.name', issue: 'obrigatório para json_schema' });
+    }
+  }
   return {
     type,
     ...(isRecord(schema) ? { schema } : {}),
@@ -231,10 +264,36 @@ export function parseChatRequest(input: unknown): ParsedChatRequest {
     }
   }
 
-  if (issues.length > 0) throw validationFailed(issues);
-
   const temperature = input['temperature'];
+  if (
+    temperature !== undefined &&
+    (typeof temperature !== 'number' || !Number.isFinite(temperature) || temperature < 0 || temperature > 2)
+  ) {
+    issues.push({ field: 'temperature', issue: 'número entre 0 e 2' });
+  }
+
   const maxTokens = input['max_tokens'];
+  if (
+    maxTokens !== undefined &&
+    (typeof maxTokens !== 'number' || !Number.isInteger(maxTokens) || maxTokens < 1)
+  ) {
+    issues.push({ field: 'max_tokens', issue: 'inteiro >= 1' });
+  }
+
+  const requestId = input['request_id'];
+  if (requestId !== undefined && (typeof requestId !== 'string' || requestId.length === 0 || requestId.length > 128)) {
+    issues.push({ field: 'request_id', issue: 'string de 1 a 128 caracteres' });
+  }
+
+  const metadata = input['metadata'];
+  if (
+    metadata !== undefined &&
+    (!isRecord(metadata) || !Object.values(metadata).every((v) => typeof v === 'string'))
+  ) {
+    issues.push({ field: 'metadata', issue: 'objeto de strings' });
+  }
+
+  if (issues.length > 0) throw validationFailed(issues);
 
   return {
     model: model as string,
@@ -245,6 +304,8 @@ export function parseChatRequest(input: unknown): ParsedChatRequest {
     ...(responseFormat === undefined ? {} : { response_format: responseFormat }),
     ...(typeof temperature === 'number' ? { temperature } : {}),
     ...(typeof maxTokens === 'number' ? { max_tokens: maxTokens } : {}),
+    ...(typeof requestId === 'string' ? { request_id: requestId } : {}),
+    ...(isRecord(metadata) ? { metadata: metadata as Record<string, string> } : {}),
     ...(maxCost === undefined && timeout === undefined
       ? {}
       : {

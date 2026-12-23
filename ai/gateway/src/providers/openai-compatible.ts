@@ -8,7 +8,7 @@
  * @module @blueprints/ai-gateway/providers/openai-compatible
  */
 
-import type { CanonicalMessage, StreamEvent, Usage } from '@blueprints/ai-sdk/types';
+import type { CanonicalMessage, ContentPart, StreamEvent, Usage } from '@blueprints/ai-sdk/types';
 import { AppError, isAppError, validationFailed } from '@blueprints/kernel/errors';
 
 import type { FinishReason, ProviderAdapter, ProviderChatResult, ProviderRequest } from './types.ts';
@@ -35,6 +35,10 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+function isRecordLike(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -59,7 +63,8 @@ export function toOpenAiMessages(messages: readonly CanonicalMessage[]): unknown
 
   for (const message of messages) {
     const parts: unknown[] = [];
-    const extras: unknown[] = [];
+    const toolCalls: unknown[] = [];
+    const toolResults: unknown[] = [];
 
     for (const part of message.content) {
       switch (part.type) {
@@ -88,32 +93,34 @@ export function toOpenAiMessages(messages: readonly CanonicalMessage[]): unknown
             },
           ]);
         case 'tool_call':
-          extras.push({
-            role: 'assistant',
-            content: null,
-            tool_calls: [
-              {
-                id: part.id,
-                type: 'function',
-                function: { name: part.name, arguments: JSON.stringify(part.arguments) },
-              },
-            ],
+          toolCalls.push({
+            id: part.id,
+            type: 'function',
+            function: { name: part.name, arguments: JSON.stringify(part.arguments) },
           });
           break;
         case 'tool_result':
-          extras.push({ role: 'tool', tool_call_id: part.tool_call_id, content: part.content });
+          toolResults.push({ role: 'tool', tool_call_id: part.tool_call_id, content: part.content });
           break;
       }
     }
 
-    if (parts.length > 0) {
-      const allText = parts.every((part) => (part as { type: string }).type === 'text');
-      out.push({
-        role: message.role,
-        content: allText ? parts.map((part) => asString((part as { text?: string }).text)).join('\n') : parts,
-      });
+    const allText = parts.every((part) => (part as { type: string }).type === 'text');
+    const content =
+      parts.length === 0
+        ? null
+        : allText
+          ? parts.map((part) => asString((part as { text?: string }).text)).join('\n')
+          : parts;
+
+    if (toolCalls.length > 0) {
+      // Uma mensagem assistant com todos os tool_calls (e o texto junto), como o
+      // dialeto espera — não uma mensagem por chamada.
+      out.push({ role: 'assistant', content, tool_calls: toolCalls });
+    } else if (parts.length > 0) {
+      out.push({ role: message.role, content });
     }
-    out.push(...extras);
+    out.push(...toolResults);
   }
 
   return out;
@@ -124,10 +131,11 @@ export function mapUsage(raw: unknown): Usage {
   const record = asRecord(raw);
   if (record === undefined) return { input_tokens: 0, output_tokens: 0, cost_usd: 0 };
 
+  // Clamp em zero: usage negativo do provider viraria crédito no orçamento do tenant.
   return {
-    input_tokens: asNumber(record['prompt_tokens']),
-    output_tokens: asNumber(record['completion_tokens']),
-    cost_usd: asNumber(record['cost']) || asNumber(record['total_cost']),
+    input_tokens: Math.max(0, Math.trunc(asNumber(record['prompt_tokens']))),
+    output_tokens: Math.max(0, Math.trunc(asNumber(record['completion_tokens']))),
+    cost_usd: Math.max(0, asNumber(record['cost']) || asNumber(record['total_cost'])),
   };
 }
 
@@ -167,6 +175,18 @@ async function mapHttpError(providerId: string, response: Response): Promise<App
   }
 }
 
+/** O contrato canônico achata `schema`/`name`; o dialeto OpenAI aninha em `json_schema`. */
+function toOpenAiResponseFormat(format: NonNullable<ProviderRequest['response_format']>): unknown {
+  if (format.type !== 'json_schema') return { type: format.type };
+  return {
+    type: 'json_schema',
+    json_schema: {
+      name: format.name ?? 'response',
+      ...(format.schema === undefined ? {} : { schema: format.schema }),
+    },
+  };
+}
+
 export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions): ProviderAdapter {
   const doFetch = options.fetch ?? fetch;
   const timeoutMs = options.timeout_ms ?? 60_000;
@@ -176,7 +196,8 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
     return {
       'content-type': 'application/json',
       accept: stream ? 'text/event-stream' : 'application/json',
-      authorization: `Bearer ${options.api_key}`,
+      // Provider local sem auth (Ollama): Bearer vazio só confunde o outro lado.
+      ...(options.api_key.length > 0 ? { authorization: `Bearer ${options.api_key}` } : {}),
       ...(options.extra_headers ?? {}),
     };
   }
@@ -188,7 +209,9 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
       ...(stream ? { stream: true, stream_options: { include_usage: true } } : { stream: false }),
       ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
       ...(request.max_tokens === undefined ? {} : { max_tokens: request.max_tokens }),
-      ...(request.response_format === undefined ? {} : { response_format: request.response_format }),
+      ...(request.response_format === undefined
+        ? {}
+        : { response_format: toOpenAiResponseFormat(request.response_format) }),
       ...(request.tools === undefined
         ? {}
         : {
@@ -237,12 +260,43 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
     const message = first === undefined ? undefined : asRecord(first['message']);
 
     if (message === undefined) {
-      throw new AppError('upstream_error', `provider ${options.id} retornou resposta sem message`);
+      // Alguns providers respondem 200 com { error: {...} } em vez de status de erro.
+      const providerError = asRecord(payload['error']);
+      throw new AppError(
+        'upstream_error',
+        `provider ${options.id} retornou resposta sem message` +
+          (providerError === undefined ? '' : `: ${asString(providerError['message'])}`),
+        { publicMessage: 'Serviço de IA indisponível no momento.' },
+      );
+    }
+
+    const content: ContentPart[] = [];
+    const text = asString(message['content']);
+    const rawToolCalls = Array.isArray(message['tool_calls']) ? message['tool_calls'] : [];
+    if (text.length > 0 || rawToolCalls.length === 0) content.push({ type: 'text', text });
+    for (const rawCall of rawToolCalls) {
+      const call = asRecord(rawCall);
+      const fn = call === undefined ? undefined : asRecord(call['function']);
+      if (call === undefined || fn === undefined) continue;
+      let args: Record<string, unknown> = {};
+      try {
+        const parsed: unknown = JSON.parse(asString(fn['arguments']) || '{}');
+        if (isRecordLike(parsed)) args = parsed;
+      } catch {
+        // Arguments malformados do modelo: entrega {} em vez de derrubar a resposta;
+        // quem executa a tool valida os parâmetros de qualquer jeito.
+      }
+      content.push({
+        type: 'tool_call',
+        id: asString(call['id']),
+        name: asString(fn['name']),
+        arguments: args,
+      });
     }
 
     return {
       model: asString(payload['model']) || request.model,
-      message: { role: 'assistant', content: [{ type: 'text', text: asString(message['content']) }] },
+      message: { role: 'assistant', content },
       finish_reason: finishReasonOf(first?.['finish_reason']),
       usage: mapUsage(payload['usage']),
       latency_ms: Math.round(performance.now() - started),
@@ -263,60 +317,75 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
     let id = `chatcmpl_${Date.now()}`;
     let usage: Usage | undefined;
 
+    // Processa um frame SSE. Retorna true quando o stream terminou ([DONE]/erro).
+    function* processFrame(frame: string): Generator<StreamEvent, boolean, undefined> {
+      const data = frame
+        .split(/\r\n|\n|\r/)
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trim())
+        .join('\n');
+
+      if (data.length === 0) return false;
+
+      if (data === '[DONE]') {
+        if (usage !== undefined) yield { type: 'usage', usage };
+        yield { type: 'done', id, model };
+        return true;
+      }
+
+      let chunk: Record<string, unknown> | undefined;
+      try {
+        chunk = asRecord(JSON.parse(data));
+      } catch {
+        return false;
+      }
+      if (chunk === undefined) return false;
+
+      const error = asRecord(chunk['error']);
+      if (error !== undefined) {
+        yield {
+          type: 'error',
+          code: 'upstream_error',
+          message: asString(error['message']) || 'erro do provider',
+        };
+        return true;
+      }
+
+      model = asString(chunk['model']) || model;
+      id = asString(chunk['id']) || id;
+      if (chunk['usage'] !== undefined) usage = mapUsage(chunk['usage']);
+
+      const choices = chunk['choices'];
+      const first = Array.isArray(choices) ? asRecord(choices[0]) : undefined;
+      const delta = first === undefined ? undefined : asRecord(first['delta']);
+      const text = delta === undefined ? '' : asString(delta['content']);
+      if (text.length > 0) yield { type: 'delta', text };
+      return false;
+    }
+
     try {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
-        let boundary = buffer.indexOf('\n\n');
-        while (boundary !== -1) {
-          const frame = buffer.slice(0, boundary);
-          buffer = buffer.slice(boundary + 2);
-          boundary = buffer.indexOf('\n\n');
+        // SSE aceita LF, CRLF e CR; frame é separado por linha vazia.
+        let boundary = /\r\n\r\n|\n\n|\r\r/.exec(buffer);
+        while (boundary !== null) {
+          const frame = buffer.slice(0, boundary.index);
+          buffer = buffer.slice(boundary.index + boundary[0].length);
+          boundary = /\r\n\r\n|\n\n|\r\r/.exec(buffer);
 
-          const data = frame
-            .split('\n')
-            .filter((line) => line.startsWith('data:'))
-            .map((line) => line.slice(5).trim())
-            .join('');
-
-          if (data.length === 0) continue;
-
-          if (data === '[DONE]') {
-            if (usage !== undefined) yield { type: 'usage', usage };
-            yield { type: 'done', id, model };
+          if (yield* processFrame(frame)) {
             return;
           }
-
-          let chunk: Record<string, unknown> | undefined;
-          try {
-            chunk = asRecord(JSON.parse(data));
-          } catch {
-            continue;
-          }
-          if (chunk === undefined) continue;
-
-          const error = asRecord(chunk['error']);
-          if (error !== undefined) {
-            yield {
-              type: 'error',
-              code: 'upstream_error',
-              message: asString(error['message']) || 'erro do provider',
-            };
-            return;
-          }
-
-          model = asString(chunk['model']) || model;
-          id = asString(chunk['id']) || id;
-          if (chunk['usage'] !== undefined) usage = mapUsage(chunk['usage']);
-
-          const choices = chunk['choices'];
-          const first = Array.isArray(choices) ? asRecord(choices[0]) : undefined;
-          const delta = first === undefined ? undefined : asRecord(first['delta']);
-          const text = delta === undefined ? '' : asString(delta['content']);
-          if (text.length > 0) yield { type: 'delta', text };
         }
+      }
+
+      // Frame final sem linha em branco ainda conta (usage costuma vir nele).
+      const tail = buffer + decoder.decode();
+      if (tail.trim().length > 0 && (yield* processFrame(tail))) {
+        return;
       }
 
       // Provider fechou sem [DONE]: ainda é um stream válido, mas contabilizamos o usage.

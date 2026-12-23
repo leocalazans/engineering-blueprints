@@ -38,7 +38,12 @@ export interface HealthReport {
 export interface Check {
   readonly name: string;
   readonly critical?: boolean;
-  readonly run: (signal: AbortSignal) => Promise<void>;
+  /**
+   * Resolve sem valor (ou `'up'`) quando saudável; resolve `'degraded'` quando
+   * responde mas mal (lento, réplica atrasada) — degradar não é cair.
+   * Lançar (ou resolver `'down'`) marca a dependência como caída.
+   */
+  readonly run: (signal: AbortSignal) => Promise<void | CheckStatus>;
 }
 
 export interface HealthOptions {
@@ -65,7 +70,7 @@ async function runOne(check: Check, timeoutMs: number): Promise<CheckResult> {
   timer.unref?.();
 
   try {
-    await Promise.race([
+    const outcome = await Promise.race([
       check.run(controller.signal),
       new Promise<never>((_, reject) => {
         controller.signal.addEventListener(
@@ -77,7 +82,7 @@ async function runOne(check: Check, timeoutMs: number): Promise<CheckResult> {
     ]);
     return {
       name: check.name,
-      status: 'up',
+      status: outcome === 'degraded' || outcome === 'down' ? outcome : 'up',
       duration_ms: Math.round(performance.now() - started),
     };
   } catch (error) {

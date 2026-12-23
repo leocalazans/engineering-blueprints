@@ -1,6 +1,6 @@
 # ai/fine-tuning-lab
 
-> **Status: 📐**
+> **Status: 📐 especificado — só este README.** Não há script de preparação de dataset, run de treino, Dockerfile de serving nem registro de modelo neste diretório; o YAML abaixo é exemplo de formato, não um modelo treinado.
 
 ## Responsabilidade
 

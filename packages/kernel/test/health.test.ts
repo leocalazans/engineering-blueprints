@@ -84,3 +84,32 @@ test('health: check que ignora o signal é interrompido pelo timeout', async () 
 test('health: liveness não toca em dependência', () => {
   assert.deepEqual(liveness('api', '0.1.0'), { status: 'ok', service: 'api', version: '0.1.0' });
 });
+
+test('health: check pode se declarar degraded sem lançar', async () => {
+  const report = await healthReport({
+    service: 'api',
+    version: '0.1.0',
+    now: fixedNow,
+    checks: [
+      { name: 'db', run: async () => {} },
+      // Crítica, mas respondendo devagar: degrada, não derruba (503 seria mentira).
+      { name: 'fila', run: async () => 'degraded' as const },
+    ],
+  });
+
+  assert.equal(report.status, 'degraded');
+  assert.equal(report.checks[1]?.status, 'degraded');
+  assert.equal(httpStatusForReport(report), 200);
+});
+
+test('health: uptime_s conta a partir de started_at', async () => {
+  const report = await healthReport({
+    service: 'api',
+    version: '0.1.0',
+    now: fixedNow,
+    started_at: performance.now() - 65_000,
+    checks: [],
+  });
+
+  assert.ok(report.uptime_s >= 65);
+});

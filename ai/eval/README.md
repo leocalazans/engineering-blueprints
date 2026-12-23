@@ -1,6 +1,6 @@
 # ai/eval
 
-> **Status: 📐**
+> **Status: 📐 especificado — README + `datasets/example.jsonl` (5 casos de exemplo).** Não há runner, juiz LLM nem gate no CI; nada aqui mede qualidade hoje.
 
 ## Responsabilidade
 

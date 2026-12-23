@@ -1,6 +1,6 @@
 # Modular Monolith
 
-> **Status: 📐** — especificação executável. Este é o **padrão default** do ecossistema.
+> **Status: 📐** — especificação (documento, sem app de referência ainda). Este é o **padrão default** do ecossistema.
 
 ## Problema
 

@@ -85,6 +85,7 @@ export function parseAppKeys(raw: string): readonly AppKeyRecord[] {
     throw new Error('GATEWAY_KEYS: deve ser um array com pelo menos uma chave');
   }
 
+  const seen = new Set<string>();
   return parsed.map((item, index) => {
     if (!isRecord(item)) throw new Error(`GATEWAY_KEYS[${index}]: deve ser objeto`);
     const { key, app_id, tenant_id, scopes, budget_usd, providers } = item;
@@ -98,13 +99,18 @@ export function parseAppKeys(raw: string): readonly AppKeyRecord[] {
     if (typeof tenant_id !== 'string' || tenant_id.length === 0) {
       throw new Error(`GATEWAY_KEYS[${index}].tenant_id: obrigatório`);
     }
-    if (!Array.isArray(scopes) || !scopes.every((s): s is string => typeof s === 'string')) {
-      throw new Error(`GATEWAY_KEYS[${index}].scopes: array de strings`);
+    if (
+      !Array.isArray(scopes) ||
+      scopes.length === 0 ||
+      !scopes.every((s): s is string => typeof s === 'string' && s.length > 0)
+    ) {
+      throw new Error(`GATEWAY_KEYS[${index}].scopes: array não vazio de strings`);
     }
-    const budget = typeof budget_usd === 'number' ? budget_usd : 0;
-    if (!Number.isFinite(budget) || budget < 0) {
-      throw new Error(`GATEWAY_KEYS[${index}].budget_usd: número >= 0`);
+    // budget_usd é obrigatório: ausente NÃO pode virar 0 (= sem teto) em silêncio.
+    if (typeof budget_usd !== 'number' || !Number.isFinite(budget_usd) || budget_usd < 0) {
+      throw new Error(`GATEWAY_KEYS[${index}].budget_usd: número >= 0 obrigatório (0 = sem teto, só dev)`);
     }
+    const budget = budget_usd;
 
     let parsedProviders: readonly string[] | undefined;
     if (providers !== undefined) {
@@ -113,6 +119,11 @@ export function parseAppKeys(raw: string): readonly AppKeyRecord[] {
       }
       parsedProviders = providers;
     }
+
+    if (seen.has(key)) {
+      throw new Error(`GATEWAY_KEYS[${index}].key: chave duplicada`);
+    }
+    seen.add(key);
 
     return {
       key,
@@ -127,7 +138,9 @@ export function parseAppKeys(raw: string): readonly AppKeyRecord[] {
 
 export function parseRouteTable(raw: string): RouteTable {
   const parsed = parseJson(raw, 'ROUTES');
-  if (!isRecord(parsed)) throw new Error('ROUTES: deve ser objeto { task: [{provider, model}] }');
+  if (!isRecord(parsed) || Object.keys(parsed).length === 0) {
+    throw new Error('ROUTES: deve ser objeto não vazio { task: [{provider, model}] }');
+  }
 
   const out: Record<string, readonly ModelRoute[]> = {};
   for (const [task, chain] of Object.entries(parsed)) {
@@ -160,7 +173,7 @@ export function loadConfig(source: Readonly<Record<string, string | undefined>> 
       REQUEST_TIMEOUT_MS: { type: 'number', default: 60_000, min: 1_000 },
       SERVICE_VERSION: { type: 'string', default: '0.1.0' },
       OPENROUTER_API_KEY: { type: 'string', default: '', secret: true },
-      OPENROUTER_BASE_URL: { type: 'string', default: 'https://openrouter.ai/api/v1' },
+      OPENROUTER_BASE_URL: { type: 'url', protocols: ['http:', 'https:'], default: 'https://openrouter.ai/api/v1' },
       LOCAL_BASE_URL: { type: 'string', default: '' },
       LOCAL_API_KEY: { type: 'string', default: 'local', secret: true },
     },
@@ -177,6 +190,16 @@ export function loadConfig(source: Readonly<Record<string, string | undefined>> 
     };
   }
   if (env.LOCAL_BASE_URL.length > 0) {
+    // Opcional-vazio não cabe no tipo url do kernel: valida aqui, ainda no boot.
+    let localUrl: URL;
+    try {
+      localUrl = new URL(env.LOCAL_BASE_URL);
+    } catch {
+      throw new Error(`LOCAL_BASE_URL: não é uma URL válida ("${env.LOCAL_BASE_URL}")`);
+    }
+    if (localUrl.protocol !== 'http:' && localUrl.protocol !== 'https:') {
+      throw new Error(`LOCAL_BASE_URL: protocolo deve ser http:/https:, não "${localUrl.protocol}"`);
+    }
     providers['local'] = {
       id: 'local',
       base_url: env.LOCAL_BASE_URL,

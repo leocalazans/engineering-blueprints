@@ -1,6 +1,13 @@
 # Laravel Blueprint — {{project_title}}
 
-> **Status: 📐 especificado.**
+> **Status: 📐 especificado — stub honesto, sem app.**
+>
+> O que existe de verdade neste diretório: `.blueprint.json` (manifesto), este README
+> (decisões + checklist) e `AGENTS.md` (invariantes). Não há `composer.json`, código-fonte
+> nem teste. `bp new --template laravel` copia só esse esqueleto documentado — `composer install`
+> e qualquer comando de dev/build **não** funcionam no projeto gerado até alguém
+> implementar o checklist abaixo. Com `--with-ai`, o CLI gera apenas um
+> `AI-INTEGRATION.md` de aviso (não há overlay de IA neste template).
 
 ## Decisões já tomadas
 

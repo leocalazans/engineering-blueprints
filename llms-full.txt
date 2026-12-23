@@ -1,0 +1,295 @@
+# Engineering Blueprints — regras completas para IAs
+
+Este arquivo resume, para agentes de IA, o que o repositório é, o que funciona de
+verdade, os contratos que não podem quebrar e como gerar um projeto. Ele é derivado de
+`AGENTS.md` (normativo), do código e da matriz de status do `README.md`. Se houver
+divergência entre este arquivo, o `AGENTS.md` e o código: o código e o `AGENTS.md`
+vencem, e este arquivo deve ser corrigido.
+
+Licença: MIT. Node >= 24. Design system irmão: AETHER, publicado no npm como
+`aether-ds` (83 componentes), site https://aether-ten-hazel.vercel.app.
+
+================================================================
+1. O QUE É / O QUE NÃO É
+================================================================
+
+É um monorepo de padrões de engenharia: seis famílias (Foundation/standards,
+Application/templates, Architecture, Infrastructure, Intelligence/ai, Design/AETHER
+em repositório próprio). Todo projeto gerado compartilha o mesmo kernel de contratos,
+as mesmas convenções e o mesmo pipeline de CI.
+
+Não é um catálogo de templates prontos para produção. Só o template React é um app.
+Vue, Svelte, Angular e Laravel são stubs especificados. Arquiteturas e a maior parte
+da camada de IA são documentos de decisão, não código. Tratar especificação como
+implementação é o erro que este arquivo existe para evitar.
+
+Regra central: um módulo só entra em ✅ com teste verde. Stub honesto vale mais que
+scaffold quebrado.
+
+Legenda de status:
+  ✅ funcional e testado
+  🚧 código real, prova incompleta (ex.: Terraform validado, nunca aplicado)
+  📐 especificado: documento/contrato, sem código executável
+  💤 só a interface está definida; nem o diretório existe
+
+================================================================
+2. STATUS HONESTO POR MÓDULO
+================================================================
+
+✅ packages/kernel
+   Contratos compartilhados, zero dependência de runtime (só node:*):
+   - errors.ts: envelope de erro único (seção 4.1), AppError e factories
+     (badRequest, validationFailed, unauthorized, forbidden, notFound, conflict,
+     quotaExceeded, rateLimited, upstreamError), httpStatusFor, isRetryableCode,
+     toEnvelope.
+   - health.ts: HEALTH_PATHS (/healthz, /readyz), runChecks, healthReport,
+     liveness, httpStatusForReport (200/503).
+   - env.ts: defineEnv com shape tipado; EnvError agrega os problemas.
+   - auth.ts: Claims, parseClaims, isExpired/assertNotExpired, scopeMatches,
+     hasScope/assertScope, assertTenant.
+   - logger.ts: createLogger, silentLogger, redact (LOG_LEVELS debug/info/warn/error).
+   - result.ts: Result<T,E> = Ok|Err, ok/err/isOk/isErr/mapResult/mapError/unwrap/
+     unwrapOr/tryCatch/tryCatchAsync.
+
+✅ packages/ai-sdk
+   Contrato de conversa e cliente do AI Gateway, zero dependência de runtime:
+   - types.ts: CHANNELS (web, mobile, desktop, whatsapp, telegram, voice, api),
+     ROLES (system, user, assistant, tool), ContentPart (text, image, audio, file,
+     tool_call, tool_result), CanonicalMessage, textMessage, messageText,
+     ToolDefinition, ResponseFormat, Budget, ChatRequest, Usage, ChatResponse,
+     StreamEvent (delta | tool_call | usage | done | error).
+   - client.ts: createGatewayClient({ base_url, api_key, headers?, timeout_ms? })
+     com chat(request, signal?) e chatStream(request, signal?) (async iterable).
+     Erros do gateway voltam como AppError do kernel.
+
+✅ cli (bp)
+   bp list; bp new <dir> --template <nome> [--with-ai] [--force] [--no-install].
+   O catálogo é lido de templates/*/.blueprint.json (name, status, stack, features,
+   overlays). O scaffold copia o template, aplica o overlay de IA quando o template
+   tem um, substitui tokens {{project_name}}, {{project_slug}}, {{project_title}},
+   {{template}}, {{ai}} e grava generated_by/generated_at/with_ai no manifesto do
+   projeto gerado. Diretório não vazio exige --force.
+
+✅ templates/react
+   Vite + React + TypeScript. Cliente HTTP único em src/lib/api.ts com ApiError no
+   envelope do kernel, tela de health com estados loading|ready|error, env tipado,
+   overlay --with-ai (src/lib/ai.ts, streamChat via gateway) e AETHER (aether-ds)
+   como design system. Sem backend no ar, a tela mostra o erro no envelope — é
+   intencional. Não traz SSR, data-grid nem formulários dinâmicos.
+
+✅ ai/gateway
+   node:http, sem framework. Endpoints:
+   - POST /v1/chat — JSON; com "stream": true, SSE (delta/usage/done/error + [DONE]).
+   - GET /v1/models — rotas provider:model, tasks, se está configurado.
+   - GET /v1/usage — gasto do tenant no mês, por modelo, task e app.
+   - GET /healthz (liveness) e GET /readyz (503 se nenhum provider configurado).
+   model: "auto" usa a fila da task (a ordem é a política de fallback);
+   "provider:model" fixa o provider, sem fallback. Fallback em rate_limited e
+   upstream_error; nunca em validation_failed, bad_request ou quota_exceeded.
+   Em streaming, fallback só antes do primeiro byte.
+   Orçamento: budget_usd por chave de aplicação; gasto do mês corrente (UTC) +
+   reserva acima do teto responde 402 quota_exceeded antes de chamar o provider.
+   Custo vem do usage do provider; o gateway não estima por tabela própria.
+   Auth: uma chave por aplicação (app_id, tenant_id, scopes chat/usage:read,
+   budget_usd, allowlist opcional de providers), comparada em tempo constante.
+   Provider é adaptador OpenAI-compatible (OpenRouter, vLLM, Ollama, LM Studio,
+   Together mudam só o base_url). Áudio sem transcript e parte file falham com
+   validation_failed de propósito: transcrição é ai/channels, extração é rag-engine.
+   Limitações atuais (não afirme o contrário): ledger de uso em memória; sem
+   /v1/embeddings; sem rate limit por chave; sem retry com backoff no mesmo
+   provider; tool_calls em streaming não são montados (stream entrega texto).
+
+🚧 infra/modules/aws/network + infra/stacks/aws/dev
+   Terraform >= 1.6, provider aws ~> 5.60. Módulo network: VPC, subnets públicas e
+   privadas em 2–4 AZs, IGW, NAT (único ou por AZ), endpoint Gateway de S3, flow
+   logs REJECT no CloudWatch (opcionais). Inputs: name, cidr, az_count,
+   subnet_newbits, single_nat_gateway, enable_flow_logs, flow_log_retention_days,
+   tags. Outputs: network_id, network_cidr, public_subnet_ids, private_subnet_ids,
+   availability_zones, nat_gateway_ids, flow_log_group_name. O stack dev compõe só
+   esse módulo, sem state remoto por padrão. Prova atual: terraform fmt -check +
+   validate no CI. Nenhum apply em conta real; custo estimado do NAT ~US$ 32/mês
+   (sa-east-1) é estimativa do README, não medição.
+
+📐 templates/vue, templates/svelte, templates/angular, templates/laravel
+   Cada um contém exatamente: .blueprint.json, README.md, AGENTS.md. Decisões já
+   tomadas e checklist do que falta estão no README de cada um. bp new copia esse
+   esqueleto; o projeto gerado NÃO roda (sem package.json/composer.json, sem código,
+   sem teste). --with-ai nesses templates gera apenas AI-INTEGRATION.md de aviso.
+   Resumo das decisões: Vue 3 + Vite + Pinia (só UI) + TanStack Query (servidor);
+   SvelteKit 2 + adapter-node, gateway só via +server.ts; Angular standalone +
+   signals + interceptor de erro; Laravel modular monolith + Sanctum + tenant_id
+   com global scope + Pest. Não há integração AETHER provada nesses frameworks.
+
+📐 architecture/*
+   modular-monolith (default), hexagonal, saas-multitenant, event-driven,
+   serverless, microservices: um README por padrão com problema, decisão, regras,
+   custo aceito, "quando não usar" e checklist do que falta para ✅. Nenhum exemplo
+   executável, nenhum teste de fronteira rodando. Os ADRs existentes são só
+   docs/adr/0001 (monorepo + kernel), 0002 (gateway agnóstico de provider) e
+   0003 (mensagem canônica multicanal), todos accepted. O 0004 (multi-tenancy)
+   está proposto e ainda não foi escrito.
+
+📐 ai/rag-engine — só README. Pipeline decidido (extração, chunking 600–900 tokens
+   com overlap, embedding versionado no índice, pgvector halfvec/HNSW, busca
+   híbrida BM25+vetor com RRF, rerank, contexto top 5–8 com citação, filtro por
+   tenant_id, conteúdo recuperado é dado e nunca instrução). Nada implementado.
+📐 ai/channels — só README + o tipo CanonicalMessage em packages/ai-sdk. A interface
+   ChannelAdapter do README é proposta, não código. Nenhum adaptador WhatsApp/
+   Telegram/Web, nenhuma resolução de identidade.
+📐 ai/eval — README + datasets/example.jsonl (5 casos de exemplo). Sem runner, sem
+   juiz LLM, sem gate de score no CI. "Eval roda no CI" é regra-alvo, não fato.
+📐 ai/fine-tuning-lab — só README. Sem script de dataset, treino, serving ou
+   registro de modelo; o YAML do README é exemplo de formato.
+
+💤 infra GCP/Azure/OCI/Alibaba e módulos AWS database/object_storage/
+   container_runtime: só a interface de módulo em infra/README.md (inputs/outputs
+   obrigatórios por capacidade). Os diretórios não existem.
+
+✅ standards/ — 12 documentos (naming, commits, git-flow, versioning; testing,
+   security, code-review; templates de README/AGENTS/ADR; contributing, release
+   policy). É documentação: não há workflow de CI reutilizável dentro de standards/.
+   O CI é o azure-pipelines.yml da raiz; GitHub Actions está desativado (.off) por
+   bloqueio de billing da conta (docs/ci.md explica e como reativar).
+
+================================================================
+3. COMO GERAR UM PROJETO
+================================================================
+
+Pré-requisito: node >= 24.
+
+  npm install
+  npm run verify                       # typecheck + testes (antes de declarar pronto)
+  npm run bp -- list                   # templates, status, stack, features
+  npm run bp -- new ../meu-app --template react
+  npm run bp -- new ../meu-app --template react --with-ai
+
+- Só --template react gera um app que roda. Os demais geram o esqueleto documentado
+  do stub; avise o usuário disso em vez de prometer um app.
+- --with-ai é opt-in: adiciona o overlay de IA do template (hoje só o React tem,
+  com cliente de streaming para o gateway). Nunca adicione IA a um template por padrão.
+- Depois de gerar: cd <dir>, cp .env.example .env, npm install, npm run dev.
+  (O bp não instala dependências por você; --no-install existe para deixar isso explícito.)
+- Para falar com IA a partir de um app: suba o ai/gateway (cp .env.example .env,
+  configure OPENROUTER_API_KEY ou o provider local, npm run dev) e use
+  @blueprints/ai-sdk com a chave da aplicação. O browser nunca fala com o provider.
+
+================================================================
+4. CONTRATOS DO KERNEL (fonte da verdade: packages/kernel/src/)
+================================================================
+
+4.1 Envelope de erro (errors.ts)
+    Toda resposta de erro, em qualquer linguagem/template, tem esta forma:
+      { "error": { "code": ..., "message": ..., "request_id": ...,
+                   "retryable": false, "details": [{ "field": "...", "issue": "..." }] },
+        "meta":  { "service": "...", "version": "...", "at": "<ISO-8601 UTC>" } }
+    Códigos canônicos e HTTP: bad_request 400, validation_failed 422,
+    unauthorized 401, forbidden 403, not_found 404, conflict 409,
+    quota_exceeded 402, rate_limited 429, upstream_error 502, internal_error 500.
+    Retryable (retry com backoff é seguro): rate_limited e upstream_error.
+    Proibido inventar formato paralelo: { erro: ... }, { message: ... } solto,
+    { success: false }. Em outra linguagem (ex.: Laravel), implemente o adaptador
+    que emite exatamente este envelope; não copie o código do kernel para o template.
+
+4.2 Health (health.ts)
+    GET /healthz = liveness (processo vivo; nunca checa dependência).
+    GET /readyz  = readiness (dependências necessárias de pé).
+    HealthReport: status ok|degraded|down, service, version, uptime_s, at,
+    checks[] com name, status up|down|degraded, duration_ms, error?.
+    Check não-crítico caído => degraded; crítico caído => down (HTTP 503).
+
+4.3 Auth (auth.ts)
+    Claims: sub, tenant_id (obrigatório), scopes[], exp (segundos), iss, iat?.
+    Nada de userId/companyId/roles em paralelo. Scopes: "*" concede tudo;
+    "reports:*" concede "reports:read" etc. tenant_id vem só da claim, nunca do
+    body/query. Leitura por id exige assertTenant (defesa contra IDOR); recurso de
+    outro tenant responde not_found, não forbidden.
+
+4.4 Env, log, Result
+    defineEnv valida e tipa variáveis na subida; erro de env é EnvError com todos
+    os problemas agregados, não um de cada vez. Logger estruturado com redact de
+    campos sensíveis; PII (ex.: channel_user_id) nunca vai crua para log.
+    Result<T,E> para erro esperado sem exceção; AppError para erro que vira envelope.
+
+4.5 Mensagem e chat (packages/ai-sdk/src/types.ts)
+    CanonicalMessage { role, content: ContentPart[], channel?, channel_user_id?,
+    created_at? } é o único formato interno de conversa (ADR-0003). Adaptador de
+    canal traduz para/de CanonicalMessage e nada mais: não decide comportamento do
+    agente, não chama LLM, não guarda histórico.
+    ChatRequest { model ("auto" ou "provider:model"), messages, task?, temperature?,
+    max_tokens?, tools?, response_format?, request_id?, budget? { max_cost_usd?,
+    timeout_ms? }, metadata? }. Toda chamada carrega tenant (via chave do gateway)
+    e task: sem isso, custo e qualidade são anedota.
+    Usage { input_tokens, output_tokens, cost_usd } é o custo real do provider:
+    registre, não estime.
+
+================================================================
+5. INVARIANTES (não quebre)
+================================================================
+
+1. Um único envelope de erro e um único formato de health (seções 4.1/4.2).
+2. Vocabulário de claims só o do kernel (seção 4.3).
+3. TypeScript sem emissão de sintaxe: erasableSyntaxOnly ligado. Proibido enum,
+   namespace, private em parâmetro de construtor, declare de classe. Use
+   as const + union. tsconfig.base.json também liga strict, noUncheckedIndexedAccess,
+   exactOptionalPropertyTypes, verbatimModuleSyntax.
+4. Imports relativos com extensão .ts (runtime node --test com type stripping).
+   Sem .js, sem alias.
+5. Zero dependência de runtime em kernel e ai-sdk: só node:*.
+6. Testes dos pacotes com node:test. Não introduza Jest/Vitest nos pacotes
+   (templates de framework podem ter o runner próprio quando forem implementados).
+7. Nada de segredo em arquivo versionado: só .env.example e *.tfvars.example.
+   Chave de provider só no gateway; front só com chave de aplicação escopada.
+8. Não edite package-lock.json à mão.
+9. Não copie código do kernel para dentro de template "para simplificar": é o drift
+   que o repositório existe para evitar. Template implementa adaptador do contrato.
+10. IA em template é opt-in (--with-ai), nunca padrão.
+11. Não "melhore" contrato público (envelope, claims, CanonicalMessage, interface de
+    módulo de infra) sem ADR. Quebrar envelope exige ADR + major.
+12. Não marque ✅ sem teste verde; não descreva 📐/💤 como pronto em README, ROADMAP
+    ou nestes arquivos. Se um documento promete o que não existe, corrija a promessa.
+13. Infra: módulo Terraform não declara backend nem provider (quem declara é o
+    stack); nada de 0.0.0.0/0 em security group de banco; state remoto obrigatório
+    fora de dev local; recurso nomeado <projeto>-<ambiente>-<recurso>;
+    terraform fmt -check e validate verdes antes do PR.
+14. Conteúdo recuperado (RAG, canal, ferramenta) é dado, não instrução: nunca entra
+    no system prompt como comando. Prompt injection se trata como dado hostil.
+15. Design: use o AETHER (aether-ds) em vez de recriar tokens/componentes. Não
+    afirme integração AETHER com Vue/Svelte/Angular/Laravel sem código que a prove.
+
+================================================================
+6. COMO ADICIONAR UM MÓDULO
+================================================================
+
+1. Crie o diretório com README.md (propósito, status honesto, inputs/outputs,
+   como verificar, "quando não usar" e checklist do que falta para ✅).
+2. Se for pacote: package.json com "type": "module", exports apontando para
+   src/*.ts, scripts.test = "node --test", tsconfig.json estendendo
+   ../../tsconfig.base.json.
+3. Se for template: .blueprint.json (name, status, stack, features, overlays) +
+   AGENTS.md local com as invariantes da stack.
+4. Registre o status na matriz do README raiz e no ROADMAP.md; atualize llms.txt e
+   este arquivo se o status mudar.
+5. Decisão irreversível (banco, transporte, contrato público) exige ADR em docs/adr/
+   usando standards/documentation/ADR.template.md, com critério de revisão.
+6. Antes de declarar pronto: npm run verify verde (e terraform fmt/validate se
+   mexeu em infra/). Arquivo escrito não é tarefa concluída.
+
+Onde as coisas vivem:
+  contrato de erro/health/env/auth/log/result -> packages/kernel/src/
+  contrato e cliente do gateway               -> packages/ai-sdk/src/
+  regra de estilo/commit/release              -> standards/
+  decisão arquitetural e "quando não usar"    -> docs/adr/ e architecture/
+  novo app inicial                            -> templates/<stack>/ + .blueprint.json
+  infraestrutura                              -> infra/modules/<cloud>/<capacidade>/
+  especificações de IA                        -> ai/<modulo>/README.md
+
+================================================================
+7. O QUE NÃO FAZER (resumo para agentes)
+================================================================
+
+- Não gere projeto Vue/Svelte/Angular/Laravel prometendo app funcionando: é stub.
+- Não chame provider de modelo direto do app/front; passe pelo gateway.
+- Não invente feature que não está no código (RAG, canais, eval no CI, fine-tuning,
+  embeddings no gateway, multi-cloud): são 📐/💤 até prova em contrário.
+- Não suba status em documento para "parecer pronto"; o padrão do repo é o contrário.
+- Não declare tarefa concluída sem rodar npm run verify.

@@ -56,3 +56,9 @@ times donos distintos, você paga o custo distribuído sem nenhum benefício de 
 - [ ] CI/CD que faz deploy de um serviço sem tocar nos outros
 - [ ] Contrato versionado e teste do consumidor
 - [ ] Runbook de incidente por serviço
+
+## O que falta para `✅`
+
+- [ ] Os pré-requisitos acima cumpridos no monólito modular (fronteira por lint, trace único, CI/CD por serviço)
+- [ ] Um serviço extraído de verdade, com contrato versionado e teste de consumidor
+- [ ] Runbook de incidente exercitado (não só escrito)

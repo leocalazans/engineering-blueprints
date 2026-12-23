@@ -99,7 +99,12 @@ export interface ResponseFormat {
 }
 
 export interface Budget {
-  /** Custo máximo aceito para esta requisição, em USD. O gateway rejeita acima disso. */
+  /**
+   * Reserva de custo desta requisição, em USD. O gateway soma a reserva ao gasto
+   * do mês do tenant e rejeita (`quota_exceeded`) se passar do teto da chave.
+   * Não é teto do custo real: o provider pode cobrar mais que a reserva, e o
+   * custo real é contabilizado do mesmo jeito.
+   */
   readonly max_cost_usd?: number;
   readonly timeout_ms?: number;
 }
@@ -119,6 +124,11 @@ export interface ChatRequest {
   readonly response_format?: ResponseFormat;
   /** Rastreabilidade ponta a ponta. O gateway devolve o mesmo `request_id`. */
   readonly request_id?: string;
+  /**
+   * Streaming SSE. O cliente define isto por método (`chat` → `false`,
+   * `chatStream` → `true`); quem chama o gateway sem o SDK usa o campo direto.
+   */
+  readonly stream?: boolean;
   readonly budget?: Budget;
   readonly metadata?: Readonly<Record<string, string>>;
 }

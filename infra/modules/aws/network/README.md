@@ -5,7 +5,7 @@ VPC com sub-redes públicas/privadas em ≥ 2 AZs, NAT, endpoint S3 e flow logs.
 | | |
 |---|---|
 | **Cloud** | AWS |
-| **Status** | 🚧 validado com `terraform validate` (sem apply em conta real) |
+| **Status** | 🚧 código Terraform completo do módulo; validado com `terraform fmt -check` + `validate` no CI (sem `apply` em conta real, sem teste de integração) |
 | **Terraform** | >= 1.6 · provider aws ~> 5.60 |
 | **Custo** | ~US$ 32/mês com 1 NAT (sa-east-1) — NAT é o item caro; `single_nat_gateway=false` dobra |
 
@@ -51,6 +51,6 @@ module "network" {
 
 ## Limitações
 
-- Não cria `aws_default_security_group` fechado — faça no stack (ver ADR-0003, a escrever).
+- Não cria `aws_default_security_group` fechado — faça no stack. (Não há ADR sobre isso ainda; o ADR-0003 existente trata de mensagem canônica multicanal.)
 - Sem IPv6.
 - Não gerencia VPC peering/Transit Gateway.

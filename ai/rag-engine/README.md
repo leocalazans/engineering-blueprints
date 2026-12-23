@@ -1,6 +1,6 @@
 # ai/rag-engine
 
-> **Status: 📐**
+> **Status: 📐 especificado — só este README.** Não há código de ingestão, chunking, índice ou busca neste diretório; a tabela abaixo é a decisão a implementar, não comportamento atual.
 
 ## Responsabilidade
 

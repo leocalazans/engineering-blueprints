@@ -70,21 +70,37 @@ const FALSE_VALUES = new Set(['0', 'false', 'no', 'off']);
 
 function parseField(key: string, spec: FieldSpec, raw: string | undefined): string | number | boolean {
   const missing = raw === undefined || raw.trim() === '';
-  const value = missing ? undefined : raw.trim();
+  if (missing) {
+    if (spec.default === undefined) return fail(key, 'ausente');
+    // Default passa pela mesma validação do valor vindo do ambiente: um default
+    // fora do enum/intervalo/pattern é erro de boot, não surpresa em produção.
+    // String vazia é default legítimo ("opcional desligado"), mas ainda respeita
+    // min_length/pattern/enum/url abaixo via parseField com valor presente.
+    if (typeof spec.default === 'string' && spec.default.trim() === '') {
+      return parsePresent(key, spec, spec.default);
+    }
+    return parseField(key, spec, String(spec.default));
+  }
+  return parsePresent(key, spec, raw.trim());
+}
+
+function parsePresent(key: string, spec: FieldSpec, value: string): string | number | boolean {
 
   switch (spec.type) {
     case 'string': {
-      if (value === undefined) return spec.default ?? fail(key, 'ausente');
       if (spec.min_length !== undefined && value.length < spec.min_length) {
         return fail(key, `menor que ${spec.min_length} caracteres`);
       }
-      if (spec.pattern !== undefined && !spec.pattern.test(value)) {
+      // RegExp com flag g/y guarda lastIndex entre chamadas: clona sem estado.
+      if (
+        spec.pattern !== undefined &&
+        !new RegExp(spec.pattern.source, spec.pattern.flags.replace(/[gy]/g, '')).test(value)
+      ) {
         return fail(key, `não corresponde a ${String(spec.pattern)}`);
       }
       return value;
     }
     case 'url': {
-      if (value === undefined) return spec.default ?? fail(key, 'ausente');
       let parsed: URL;
       try {
         parsed = new URL(value);
@@ -97,7 +113,6 @@ function parseField(key: string, spec: FieldSpec, raw: string | undefined): stri
       return value;
     }
     case 'number': {
-      if (value === undefined) return spec.default ?? fail(key, 'ausente');
       const parsed = Number(value);
       if (!Number.isFinite(parsed)) return fail(key, 'não é um número');
       if (spec.integer === true && !Number.isInteger(parsed)) return fail(key, 'deve ser inteiro');
@@ -106,14 +121,12 @@ function parseField(key: string, spec: FieldSpec, raw: string | undefined): stri
       return parsed;
     }
     case 'boolean': {
-      if (value === undefined) return spec.default ?? fail(key, 'ausente');
       const lowered = value.toLowerCase();
       if (TRUE_VALUES.has(lowered)) return true;
       if (FALSE_VALUES.has(lowered)) return false;
-      return fail(key, `booleano inválido ("${value}")`);
+      return fail(key, spec.secret === true ? 'booleano inválido' : `booleano inválido ("${value}")`);
     }
     case 'enum': {
-      if (value === undefined) return spec.default ?? fail(key, 'ausente');
       if (!spec.values.includes(value)) {
         return fail(key, `deve ser um de: ${spec.values.join(', ')}`);
       }

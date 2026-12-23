@@ -13,6 +13,7 @@ export const ERROR_CODES = [
   'unauthorized',
   'forbidden',
   'not_found',
+  'method_not_allowed',
   'conflict',
   'quota_exceeded',
   'rate_limited',
@@ -56,6 +57,7 @@ const HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   unauthorized: 401,
   forbidden: 403,
   not_found: 404,
+  method_not_allowed: 405,
   conflict: 409,
   quota_exceeded: 402,
   rate_limited: 429,
@@ -81,6 +83,8 @@ export interface AppErrorOptions {
   readonly publicMessage?: string;
   /** Headers que o adaptador HTTP deve incluir (ex.: Retry-After). */
   readonly headers?: Readonly<Record<string, string>>;
+  /** `request_id` da requisição que originou o erro, quando conhecido (ex.: envelope remoto). */
+  readonly request_id?: string;
 }
 
 /**
@@ -95,6 +99,7 @@ export class AppError extends Error {
   readonly details: readonly ErrorDetail[];
   readonly publicMessage: string | undefined;
   readonly headers: Readonly<Record<string, string>> | undefined;
+  readonly request_id: string | undefined;
 
   constructor(code: ErrorCode, message: string, options: AppErrorOptions = {}) {
     if (options.cause === undefined) {
@@ -107,6 +112,7 @@ export class AppError extends Error {
     this.details = options.details ?? [];
     this.publicMessage = options.publicMessage;
     this.headers = options.headers;
+    this.request_id = options.request_id;
   }
 
   get status(): number {
@@ -140,6 +146,13 @@ export function notFound(what = 'Recurso'): AppError {
   return new AppError('not_found', `${what} não encontrado.`);
 }
 
+export function methodNotAllowed(message = 'Método não permitido.', allow?: string): AppError {
+  return new AppError('method_not_allowed', message, {
+    publicMessage: 'Método não permitido.',
+    ...(allow === undefined ? {} : { headers: { allow } }),
+  });
+}
+
 export function conflict(message: string): AppError {
   return new AppError('conflict', message);
 }
@@ -156,8 +169,9 @@ export function quotaExceeded(message: string, options: AppErrorOptions = {}): A
 }
 
 export function rateLimited(retryAfterSeconds?: number): AppError {
-  const headers =
-    retryAfterSeconds === undefined ? undefined : { 'retry-after': String(retryAfterSeconds) };
+  const valid =
+    retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0;
+  const headers = valid ? { 'retry-after': String(Math.ceil(retryAfterSeconds)) } : undefined;
   return new AppError('rate_limited', 'Limite de requisições excedido.', {
     publicMessage: 'Muitas requisições. Tente novamente em instantes.',
     ...(headers === undefined ? {} : { headers }),
@@ -213,7 +227,8 @@ export function toEnvelope(error: unknown, ctx: EnvelopeContext): ErrorEnvelope 
       message,
       request_id: ctx.request_id,
       retryable: appError.retryable,
-      details: appError.details,
+      // Details de erro interno podem carregar SQL/stack: só saem com expose_internal.
+      details: isInternal && !expose ? [] : appError.details,
     },
     meta: {
       service: ctx.service,

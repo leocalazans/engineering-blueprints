@@ -1,6 +1,6 @@
 # ai/channels
 
-> **Status: 📐** — contrato em [`packages/ai-sdk/src/types.ts`](../../packages/ai-sdk/src/types.ts),
+> **Status: 📐 especificado — só este README.** Nenhum adaptador existe ainda; a interface `ChannelAdapter` abaixo é proposta deste documento, não código. O que já existe é o tipo da mensagem: contrato em [`packages/ai-sdk/src/types.ts`](../../packages/ai-sdk/src/types.ts),
 > decisão em [ADR-0003](../../docs/adr/0003-mensagem-canonica-multicanal.md).
 
 ## Responsabilidade

@@ -17,12 +17,17 @@ export function digest(value: string): Buffer {
   return createHash('sha256').update(value, 'utf8').digest();
 }
 
-export function requestIdOf(req: IncomingMessage): string {
+const SAFE_REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+/** `x-request-id` do cliente, se presente e seguro para ecoar em header/log. */
+export function explicitRequestIdOf(req: IncomingMessage): string | undefined {
   const header = req.headers['x-request-id'];
   const candidate = Array.isArray(header) ? header[0] : header;
-  return typeof candidate === 'string' && candidate.length > 0 && candidate.length <= 128
-    ? candidate
-    : `req_${randomUUID()}`;
+  return typeof candidate === 'string' && SAFE_REQUEST_ID.test(candidate) ? candidate : undefined;
+}
+
+export function requestIdOf(req: IncomingMessage): string {
+  return explicitRequestIdOf(req) ?? `req_${randomUUID()}`;
 }
 
 /** Lê e faz parse do corpo JSON. Limite de 1 MB para não aceitar payload absurdo. */
@@ -96,13 +101,14 @@ export function headerFor(error: unknown): Readonly<Record<string, string>> {
 export function authenticate(req: IncomingMessage, keys: readonly AppKeyRecord[]): AppKeyRecord {
   const header = req.headers['authorization'];
   const raw = Array.isArray(header) ? header[0] : header;
-  if (typeof raw !== 'string' || !raw.startsWith('Bearer ')) {
+  // Scheme é case-insensitive (RFC 9110): `bearer` minúsculo também autentica.
+  if (typeof raw !== 'string' || !/^bearer\s+/i.test(raw)) {
     throw unauthorized('Header Authorization ausente.', {
       publicMessage: 'Informe a chave da aplicação no header Authorization.',
     });
   }
 
-  const presented = digest(raw.slice(7).trim());
+  const presented = digest(raw.replace(/^bearer\s+/i, '').trim());
   let match: AppKeyRecord | undefined;
   for (const key of keys) {
     const expected = digest(key.key);

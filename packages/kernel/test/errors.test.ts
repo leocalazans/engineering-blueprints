@@ -96,3 +96,34 @@ test('AppError: status derivado do code', () => {
   assert.equal(new AppError('conflict', 'x').status, 409);
   assert.equal(new AppError('internal_error', 'x').status, 500);
 });
+
+test('envelope: details de internal_error não vazam sem expose_internal', () => {
+  const error = new AppError('internal_error', 'falha no banco', {
+    details: [{ field: 'sql', issue: 'relation "users" does not exist' }],
+  });
+
+  const envelope = toEnvelope(error, ctx);
+  assert.deepEqual(envelope.error.details, []);
+  assert.ok(!JSON.stringify(envelope).includes('relation'));
+
+  const exposed = toEnvelope(error, { ...ctx, expose_internal: true });
+  assert.equal(exposed.error.details.length, 1);
+});
+
+test('method_not_allowed: code canônico para 405, não retryable', () => {
+  assert.equal(httpStatusFor('method_not_allowed'), 405);
+  assert.equal(isRetryableCode('method_not_allowed'), false);
+  assert.equal(new AppError('method_not_allowed', 'x').status, 405);
+});
+
+test('AppError: request_id viaja com o erro quando conhecido', () => {
+  const error = new AppError('upstream_error', 'x', { request_id: 'req_9' });
+  assert.equal(error.request_id, 'req_9');
+  assert.equal(new AppError('upstream_error', 'x').request_id, undefined);
+});
+
+test('rateLimited: Retry-After inválido não vira header', () => {
+  assert.equal(rateLimited(-5).headers, undefined);
+  assert.equal(rateLimited(Number.NaN).headers, undefined);
+  assert.equal(rateLimited(0).headers?.['retry-after'], '0');
+});

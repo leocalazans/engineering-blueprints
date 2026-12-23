@@ -7,8 +7,8 @@
  * @module @blueprints/ai-sdk/client
  */
 
-import { AppError, asAppError, isAppError, upstreamError } from '@blueprints/kernel/errors';
-import type { ErrorEnvelope } from '@blueprints/kernel/errors';
+import { AppError, ERROR_CODES, isAppError, upstreamError } from '@blueprints/kernel/errors';
+import type { ErrorCode, ErrorEnvelope } from '@blueprints/kernel/errors';
 import type { ChatRequest, ChatResponse, StreamEvent } from './types.ts';
 
 export interface GatewayClientOptions {
@@ -32,28 +32,96 @@ function joinUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isErrorCode(value: unknown): value is ErrorCode {
+  return typeof value === 'string' && (ERROR_CODES as readonly string[]).includes(value);
+}
+
+const STREAM_EVENT_TYPES = new Set(['delta', 'tool_call', 'usage', 'done', 'error']);
+
+/** Shape mínima de um evento: JSON válido com `type` desconhecido não é evento. */
+function asStreamEvent(value: unknown): StreamEvent | null {
+  if (!isRecord(value) || typeof value['type'] !== 'string' || !STREAM_EVENT_TYPES.has(value['type'])) {
+    return null;
+  }
+  return value as unknown as StreamEvent;
+}
+
+/** Shape mínima da resposta: 200 com corpo qualquer não vira `ChatResponse` por cast. */
+function asChatResponse(value: unknown): ChatResponse | null {
+  if (!isRecord(value)) return null;
+  const message = value['message'];
+  const usage = value['usage'];
+  if (
+    typeof value['id'] !== 'string' ||
+    typeof value['model'] !== 'string' ||
+    !isRecord(message) ||
+    !Array.isArray(message['content']) ||
+    !isRecord(usage) ||
+    typeof usage['cost_usd'] !== 'number'
+  ) {
+    return null;
+  }
+  return value as unknown as ChatResponse;
+}
+
 export function createGatewayClient(options: GatewayClientOptions): GatewayClient {
+  // Falha na construção, não na primeira chamada em produção.
+  let parsedBase: URL;
+  try {
+    parsedBase = new URL(options.base_url);
+  } catch {
+    throw new AppError('bad_request', `base_url inválida: "${options.base_url}"`);
+  }
+  if (parsedBase.protocol !== 'http:' && parsedBase.protocol !== 'https:') {
+    throw new AppError('bad_request', `base_url deve ser http(s), não "${parsedBase.protocol}"`);
+  }
+  if (options.api_key.trim().length === 0) {
+    throw new AppError('bad_request', 'api_key vazia: informe a chave da aplicação no gateway');
+  }
+
   const doFetch = options.fetch ?? fetch;
   const timeoutMs = options.timeout_ms ?? 60_000;
 
-  function headers(extra: Readonly<Record<string, string>> = {}): Record<string, string> {
+  function headers(
+    request: ChatRequest,
+    extra: Readonly<Record<string, string>> = {},
+  ): Record<string, string> {
     return {
-      'content-type': 'application/json',
       accept: 'application/json',
-      authorization: `Bearer ${options.api_key}`,
       ...(options.headers ?? {}),
       ...extra,
+      // Contrato por último: header extra não troca a credencial nem o formato.
+      'content-type': 'application/json',
+      authorization: `Bearer ${options.api_key}`,
+      ...(request.request_id === undefined ? {} : { 'x-request-id': request.request_id }),
     };
+  }
+
+  function signalFor(request: ChatRequest, signal?: AbortSignal): AbortSignal {
+    const timeout = AbortSignal.timeout(request.budget?.timeout_ms ?? timeoutMs);
+    // Signal do chamador não desliga o timeout: os dois valem.
+    return signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
   }
 
   async function toAppError(response: Response): Promise<AppError> {
     const raw = await response.text().catch(() => '');
+    const retryAfter = response.headers.get('retry-after');
     try {
       const envelope = JSON.parse(raw) as ErrorEnvelope;
-      if (envelope?.error?.code) {
+      // Code fora do vocabulário do kernel não vira AppError com status undefined:
+      // quem respondeu isso não é (ou não está falando como) o gateway.
+      if (isErrorCode(envelope?.error?.code)) {
         return new AppError(envelope.error.code, envelope.error.message, {
           details: envelope.error.details,
           publicMessage: envelope.error.message,
+          ...(typeof envelope.error.request_id === 'string'
+            ? { request_id: envelope.error.request_id }
+            : {}),
+          ...(retryAfter === null ? {} : { headers: { 'retry-after': retryAfter } }),
         });
       }
     } catch {
@@ -62,41 +130,45 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     return upstreamError(`Gateway respondeu ${response.status}.`, {
       publicMessage: 'Serviço de IA indisponível no momento.',
       cause: raw.slice(0, 500),
+      ...(retryAfter === null ? {} : { headers: { 'retry-after': retryAfter } }),
     });
   }
 
-  async function chat(request: ChatRequest, signal?: AbortSignal): Promise<ChatResponse> {
-    const merged = signal ?? AbortSignal.timeout(request.budget?.timeout_ms ?? timeoutMs);
-    let response: Response;
+  async function post(request: ChatRequest, stream: boolean, signal?: AbortSignal): Promise<Response> {
     try {
-      response = await doFetch(joinUrl(options.base_url, 'chat'), {
+      return await doFetch(joinUrl(options.base_url, 'chat'), {
         method: 'POST',
-        headers: headers(),
-        body: JSON.stringify(request),
-        signal: merged,
+        headers: headers(request, stream ? { accept: 'text/event-stream' } : {}),
+        body: JSON.stringify({ ...request, stream }),
+        signal: signalFor(request, signal),
       });
     } catch (error) {
-      const appError = asAppError(error);
-      throw appError.code === 'internal_error'
-        ? upstreamError('Falha de rede ao chamar o gateway.', { cause: error })
-        : appError;
+      if (isAppError(error)) throw error;
+      throw upstreamError('Falha de rede ao chamar o gateway.', {
+        publicMessage: 'Serviço de IA indisponível no momento.',
+        cause: error,
+      });
     }
+  }
 
+  async function chat(request: ChatRequest, signal?: AbortSignal): Promise<ChatResponse> {
+    const response = await post(request, false, signal);
     if (!response.ok) throw await toAppError(response);
-    return (await response.json()) as ChatResponse;
+
+    const parsed = asChatResponse(await response.json().catch(() => undefined));
+    if (parsed === null) {
+      throw upstreamError('Gateway respondeu 200 com corpo fora do contrato ChatResponse.', {
+        publicMessage: 'Serviço de IA indisponível no momento.',
+      });
+    }
+    return parsed;
   }
 
   async function* chatStream(
     request: ChatRequest,
     signal?: AbortSignal,
   ): AsyncGenerator<StreamEvent, void, undefined> {
-    const merged = signal ?? AbortSignal.timeout(request.budget?.timeout_ms ?? timeoutMs);
-    const response = await doFetch(joinUrl(options.base_url, 'chat'), {
-      method: 'POST',
-      headers: headers({ accept: 'text/event-stream' }),
-      body: JSON.stringify({ ...request, stream: true }),
-      signal: merged,
-    });
+    const response = await post(request, true, signal);
 
     if (!response.ok) throw await toAppError(response);
     if (response.body === null) {
@@ -107,17 +179,23 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     const decoder = new TextDecoder();
     let buffer = '';
 
+    // SSE aceita LF, CRLF e CR como fim de linha; frame é separado por linha vazia.
+    const boundaryOf = (text: string): { index: number; length: number } | null => {
+      const match = /\r\n\r\n|\n\n|\r\r/.exec(text);
+      return match === null ? null : { index: match.index, length: match[0].length };
+    };
+
     try {
-      while (true) {
+      for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
-        let boundary = buffer.indexOf('\n\n');
-        while (boundary !== -1) {
-          const frame = buffer.slice(0, boundary).trim();
-          buffer = buffer.slice(boundary + 2);
-          boundary = buffer.indexOf('\n\n');
+        let boundary = boundaryOf(buffer);
+        while (boundary !== null) {
+          const frame = buffer.slice(0, boundary.index).trim();
+          buffer = buffer.slice(boundary.index + boundary.length);
+          boundary = boundaryOf(buffer);
 
           if (frame.length === 0) continue;
           const event = parseFrame(frame);
@@ -125,6 +203,13 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
           yield event;
           if (event.type === 'done' || event.type === 'error') return;
         }
+      }
+
+      // Frame final sem linha em branco ainda é um evento: não descartar.
+      const tail = (buffer + decoder.decode()).trim();
+      if (tail.length > 0) {
+        const event = parseFrame(tail);
+        if (event !== null) yield event;
       }
     } finally {
       await reader.cancel().catch(() => {});
@@ -136,7 +221,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
 
 function parseFrame(frame: string): StreamEvent | null {
   const dataLines = frame
-    .split('\n')
+    .split(/\r\n|\n|\r/)
     .filter((line) => line.startsWith('data:'))
     .map((line) => line.slice(5).trim());
 
@@ -144,11 +229,19 @@ function parseFrame(frame: string): StreamEvent | null {
   const payload = dataLines.join('\n');
   if (payload === '[DONE]') return null;
 
+  let parsed: unknown;
   try {
-    return JSON.parse(payload) as StreamEvent;
+    parsed = JSON.parse(payload);
   } catch {
-    return { type: 'error', code: 'bad_request', message: 'Evento de streaming inválido.' };
+    return { type: 'error', code: 'upstream_error', message: 'Evento de streaming inválido.' };
   }
+  return (
+    asStreamEvent(parsed) ?? {
+      type: 'error',
+      code: 'upstream_error',
+      message: 'Evento de streaming fora do contrato.',
+    }
+  );
 }
 
 export function isGatewayError(error: unknown): error is AppError {

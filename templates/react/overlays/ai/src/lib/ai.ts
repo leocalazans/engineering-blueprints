@@ -20,13 +20,25 @@ export interface ChatMessage {
   readonly content: readonly TextPart[];
 }
 
-export interface StreamEvent {
-  readonly type: 'delta' | 'usage' | 'done' | 'error';
-  readonly text?: string;
-  readonly code?: string;
-  readonly message?: string;
-  readonly usage?: { readonly input_tokens: number; readonly output_tokens: number; readonly cost_usd: number };
+export interface Usage {
+  readonly input_tokens: number;
+  readonly output_tokens: number;
+  /** Custo real informado pelo provider. Não estime. */
+  readonly cost_usd: number;
 }
+
+/** Mesma união de `@blueprints/ai-sdk/types` — inclusive `tool_call`. */
+export type StreamEvent =
+  | { readonly type: 'delta'; readonly text: string }
+  | {
+      readonly type: 'tool_call';
+      readonly id: string;
+      readonly name: string;
+      readonly arguments: Readonly<Record<string, unknown>>;
+    }
+  | { readonly type: 'usage'; readonly usage: Usage }
+  | { readonly type: 'done'; readonly id: string; readonly model: string }
+  | { readonly type: 'error'; readonly code: string; readonly message: string; readonly request_id?: string };
 
 const GATEWAY_URL = (import.meta.env.VITE_AI_GATEWAY_URL as string | undefined) ?? '/api/ai/v1';
 const APP_KEY = (import.meta.env.VITE_AI_APP_KEY as string | undefined) ?? '';
@@ -35,6 +47,21 @@ export function text(role: Role, value: string): ChatMessage {
   return { role, content: [{ type: 'text', text: value }] };
 }
 
+function parseFrame(frame: string): StreamEvent | null {
+  const data = frame
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .join('\n');
+
+  if (data.length === 0 || data === '[DONE]') return null;
+  return JSON.parse(data) as StreamEvent;
+}
+
+/**
+ * Stream de eventos do gateway. Cancelar via `options.signal` faz o
+ * `for await` lançar `AbortError` — trate no consumidor (botão "parar").
+ */
 export async function* streamChat(
   messages: readonly ChatMessage[],
   options: { readonly signal?: AbortSignal; readonly task?: string } = {},
@@ -56,8 +83,15 @@ export async function* streamChat(
   });
 
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-    yield { type: 'error', code: String(response.status), message: body?.error?.message ?? 'Falha no gateway' };
+    const body = (await response.json().catch(() => null)) as {
+      error?: { code?: string; message?: string; request_id?: string };
+    } | null;
+    yield {
+      type: 'error',
+      code: body?.error?.code ?? String(response.status),
+      message: body?.error?.message ?? 'Falha no gateway',
+      ...(body?.error?.request_id === undefined ? {} : { request_id: body.error.request_id }),
+    };
     return;
   }
 
@@ -70,32 +104,39 @@ export async function* streamChat(
   const decoder = new TextDecoder();
   let buffer = '';
 
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      // No fim do stream, o último frame pode vir sem o `\n\n` final
+      // (proxy que fecha a conexão): ele ainda é um evento válido.
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      buffer = buffer.replace(/\r\n/g, '\n');
 
-    let boundary = buffer.indexOf('\n\n');
-    while (boundary !== -1) {
-      const frame = buffer.slice(0, boundary);
-      buffer = buffer.slice(boundary + 2);
-      boundary = buffer.indexOf('\n\n');
+      const frames: string[] = [];
+      let boundary = buffer.indexOf('\n\n');
+      while (boundary !== -1) {
+        frames.push(buffer.slice(0, boundary));
+        buffer = buffer.slice(boundary + 2);
+        boundary = buffer.indexOf('\n\n');
+      }
+      if (done && buffer.trim().length > 0) frames.push(buffer);
 
-      const data = frame
-        .split('\n')
-        .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice(5).trim())
-        .join('');
-
-      if (data.length === 0 || data === '[DONE]') continue;
-      try {
-        const event = JSON.parse(data) as StreamEvent;
+      for (const frame of frames) {
+        let event: StreamEvent | null;
+        try {
+          event = parseFrame(frame);
+        } catch {
+          yield { type: 'error', code: 'bad_frame', message: 'Evento inválido do gateway' };
+          return;
+        }
+        if (event === null) continue;
         yield event;
         if (event.type === 'done' || event.type === 'error') return;
-      } catch {
-        yield { type: 'error', code: 'bad_frame', message: 'Evento inválido do gateway' };
-        return;
       }
+
+      if (done) return;
     }
+  } finally {
+    await reader.cancel().catch(() => undefined);
   }
 }

@@ -6,7 +6,7 @@
  * @module @blueprints/kernel/auth
  */
 
-import { AppError, forbidden, unauthorized } from './errors.ts';
+import { AppError, notFound, unauthorized } from './errors.ts';
 
 export interface Claims {
   /** Identificador do sujeito (usuário, serviço). */
@@ -22,7 +22,11 @@ export interface Claims {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonBlankString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 /**
@@ -34,23 +38,27 @@ export function parseClaims(payload: unknown): Claims {
 
   const { sub, tenant_id, scopes, exp, iss, iat } = payload;
 
-  if (typeof sub !== 'string' || sub.length === 0) {
+  if (!isNonBlankString(sub)) {
     throw unauthorized('Claim `sub` inválida.');
   }
-  if (typeof tenant_id !== 'string' || tenant_id.length === 0) {
+  if (!isNonBlankString(tenant_id)) {
     throw unauthorized('Claim `tenant_id` inválida.');
   }
   if (typeof exp !== 'number' || !Number.isFinite(exp)) {
     throw unauthorized('Claim `exp` inválida.');
   }
-  if (typeof iss !== 'string' || iss.length === 0) {
+  if (!isNonBlankString(iss)) {
     throw unauthorized('Claim `iss` inválida.');
+  }
+
+  if (iat !== undefined && (typeof iat !== 'number' || !Number.isFinite(iat))) {
+    throw unauthorized('Claim `iat` inválida.');
   }
 
   let parsedScopes: readonly string[];
   if (scopes === undefined) {
     parsedScopes = [];
-  } else if (Array.isArray(scopes) && scopes.every((s): s is string => typeof s === 'string')) {
+  } else if (Array.isArray(scopes) && scopes.every((s): s is string => isNonBlankString(s))) {
     parsedScopes = scopes;
   } else {
     throw unauthorized('Claim `scopes` deve ser uma lista de strings.');
@@ -62,7 +70,7 @@ export function parseClaims(payload: unknown): Claims {
     scopes: parsedScopes,
     exp,
     iss,
-    ...(typeof iat === 'number' ? { iat } : {}),
+    ...(typeof iat === 'number' && Number.isFinite(iat) ? { iat } : {}),
   };
   return claims;
 }
@@ -86,7 +94,8 @@ export function scopeMatches(granted: string, required: string): boolean {
   if (granted === required) return true;
   if (granted.endsWith(':*')) {
     const prefix = granted.slice(0, -1); // mantém o ':'
-    return required.startsWith(prefix);
+    // `a:*` não concede `a:` (ação vazia) e `:*` não concede nada.
+    return prefix.length > 1 && required.startsWith(prefix) && required.length > prefix.length;
   }
   return false;
 }
@@ -119,8 +128,7 @@ export function assertScope(
  */
 export function assertTenant(claims: Claims, resourceTenantId: string): void {
   if (claims.tenant_id !== resourceTenantId) {
-    throw forbidden('Acesso a recurso de outro tenant.', {
-      publicMessage: 'Recurso não encontrado.',
-    });
+    // not_found de verdade (code + 404): um 403 aqui revelaria que o recurso existe.
+    throw notFound('Recurso');
   }
 }

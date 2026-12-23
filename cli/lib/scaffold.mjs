@@ -35,9 +35,25 @@ async function isEmpty(dir) {
   }
 }
 
+const TEXT_BASENAMES = new Set(['.env.example', '.gitignore', '.dockerignore', 'Dockerfile']);
+
 function isTextFile(file) {
-  if (file.endsWith('.env.example')) return true;
+  if (TEXT_BASENAMES.has(path.basename(file))) return true;
   return TEXT_EXTENSIONS.has(path.extname(file));
+}
+
+/**
+ * Nome de pacote npm válido a partir do diretório: `Meu App` viraria um
+ * `package.json` que o `npm install` recusa. O título mantém o nome humano.
+ */
+export function slugify(name) {
+  const slug = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug.length > 0 ? slug : 'app';
 }
 
 async function walk(dir) {
@@ -69,9 +85,9 @@ export async function scaffold({ templatesDir, entry, target, options }) {
     throw new Error(`diretório não vazio: ${target} (use --force para sobrescrever)`);
   }
 
-  const slug = path.basename(target);
+  const slug = slugify(path.basename(target));
   const title = slug
-    .split(/[-_]/)
+    .split('-')
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
@@ -105,14 +121,14 @@ export async function scaffold({ templatesDir, entry, target, options }) {
     ai: withAi ? 'enabled' : 'disabled',
   };
 
-  let filesWritten = 0;
-  for (const file of await walk(target)) {
+  const files = await walk(target);
+  for (const file of files) {
     if (!isTextFile(file)) continue;
     const original = await readFile(file, 'utf8');
     const replaced = applyTokens(original, tokens);
     if (replaced !== original) await writeFile(file, replaced, 'utf8');
-    filesWritten += 1;
   }
+  const filesWritten = files.length;
 
   const manifestPath = path.join(target, '.blueprint.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8').catch(() => '{}'));
@@ -122,9 +138,9 @@ export async function scaffold({ templatesDir, entry, target, options }) {
     'utf8',
   );
 
-  if (options.install === true) {
-    // Não instalamos por padrão em CI/agent: o usuário vê o passo explícito.
-  }
+  // `options.install` é aceito por compatibilidade, mas o bp nunca instala:
+  // dependência é passo explícito de quem gera (o CI do template faz
+  // `npm install && npm run build` no projeto gerado). Ver cli/README.md.
 
   const exists = await stat(target).then((s) => s.isDirectory()).catch(() => false);
   if (!exists) throw new Error('falha ao criar o diretório do projeto');

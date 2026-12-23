@@ -13,12 +13,30 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ChatRequest, ChatResponse, StreamEvent, Usage } from '@blueprints/ai-sdk/types';
 import { assertScope } from '@blueprints/kernel/auth';
 import type { Claims } from '@blueprints/kernel/auth';
-import { AppError, isAppError, notFound, quotaExceeded, upstreamError } from '@blueprints/kernel/errors';
+import {
+  AppError,
+  ERROR_CODES,
+  isAppError,
+  methodNotAllowed,
+  notFound,
+  quotaExceeded,
+  upstreamError,
+} from '@blueprints/kernel/errors';
+import type { ErrorCode } from '@blueprints/kernel/errors';
 import { healthReport, httpStatusForReport, liveness } from '@blueprints/kernel/health';
 import type { Logger } from '@blueprints/kernel/logger';
 
 import type { AppKeyRecord, GatewayConfig, ModelRoute } from './config.ts';
-import { authenticate, envelopeFor, readJsonBody, requestIdOf, sendEnvelope, sendJson, writeError } from './http.ts';
+import {
+  authenticate,
+  envelopeFor,
+  explicitRequestIdOf,
+  readJsonBody,
+  requestIdOf,
+  sendEnvelope,
+  sendJson,
+  writeError,
+} from './http.ts';
 import type { ProviderAdapter, ProviderRequest } from './providers/types.ts';
 import { isFallbackEligible, resolveCandidates } from './routing.ts';
 import type { UsageLedger } from './usage.ts';
@@ -71,6 +89,7 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
   const { config, providers, ledger, logger } = deps;
   const now = deps.now ?? (() => new Date());
   const version = config.service_version;
+  const startedAt = performance.now();
 
   function assertBudget(key: AppKeyRecord, maxCostUsd: number | undefined): void {
     if (key.budget_usd <= 0) return;
@@ -178,8 +197,16 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
 
         const event = first.value;
         if (event.type === 'error') {
-          lastError = upstreamError(`provider ${candidate.provider}: ${event.message}`);
+          // Preserva o code do provider (rate_limited continua retryable/429);
+          // code fora do vocabulário do kernel vira upstream_error.
+          const code: ErrorCode = (ERROR_CODES as readonly string[]).includes(event.code)
+            ? (event.code as ErrorCode)
+            : 'upstream_error';
+          lastError = new AppError(code, `provider ${candidate.provider}: ${event.message}`, {
+            publicMessage: event.message,
+          });
           log.warn('stream: provider retornou erro no primeiro evento', { provider: candidate.provider });
+          await iterator.return?.().catch(() => {});
           continue;
         }
 
@@ -190,6 +217,7 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
           provider: candidate.provider,
           code: isAppError(error) ? error.code : 'internal_error',
         });
+        await iterator.return?.().catch(() => {});
         if (!isFallbackEligible(error)) throw error;
       }
     }
@@ -219,26 +247,26 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
 
     let recorded = false;
     const write = (event: StreamEvent): void => {
-      if (res.writableEnded) return;
+      if (res.writableEnded || res.destroyed) return;
       res.write(`data: ${JSON.stringify(event)}\n\n`);
+    };
+    const recordOnce = (usage: Usage): void => {
+      // Usage repetido no stream não pode cobrar duas vezes do tenant.
+      if (recorded) return;
+      recordUsage(key, request, opened, usage);
+      recorded = true;
     };
 
     try {
       write(opened.first);
-      if (opened.first.type === 'usage') {
-        recordUsage(key, request, opened, opened.first.usage);
-        recorded = true;
-      }
+      if (opened.first.type === 'usage') recordOnce(opened.first.usage);
 
       for (;;) {
         const next = await opened.iterator.next();
         if (next.done === true) break;
 
         const event = next.value;
-        if (event.type === 'usage') {
-          recordUsage(key, request, opened, event.usage);
-          recorded = true;
-        }
+        if (event.type === 'usage') recordOnce(event.usage);
         write(event);
         if (event.type === 'done' || event.type === 'error') break;
       }
@@ -249,6 +277,7 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
       });
       write({ type: 'error', code: 'upstream_error', message: 'Stream interrompido.', request_id: requestId });
     } finally {
+      await opened.iterator.return?.().catch(() => {});
       if (!recorded) {
         log.warn('stream terminou sem evento de usage: custo não contabilizado', {
           provider: opened.provider,
@@ -265,7 +294,7 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
   async function handleChat(
     req: IncomingMessage,
     res: ServerResponse,
-    requestId: string,
+    ctx: { request_id: string; from_header: boolean },
     key: AppKeyRecord,
     log: Logger,
   ): Promise<void> {
@@ -273,6 +302,13 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
 
     const body = await readJsonBody(req);
     const request = parseChatRequest(body);
+
+    // Header manda; sem header, o request_id do corpo é o rastreio (contrato do ai-sdk).
+    if (!ctx.from_header && request.request_id !== undefined) {
+      ctx.request_id = request.request_id;
+      log = logger.child({ request_id: ctx.request_id });
+    }
+    const requestId = ctx.request_id;
 
     const allowlist = key.providers;
     const candidates = resolveCandidates(config.routes, request.model, request.task).filter(
@@ -340,6 +376,7 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
       service: SERVICE,
       version,
       now,
+      started_at: startedAt,
       checks: [
         {
           name: 'providers',
@@ -353,12 +390,15 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
   }
 
   return async function handler(req, res): Promise<void> {
-    const requestId = requestIdOf(req);
+    const headerRequestId = explicitRequestIdOf(req);
+    const ctx = { request_id: headerRequestId ?? requestIdOf(req), from_header: headerRequestId !== undefined };
     const started = performance.now();
-    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
-    const log = logger.child({ request_id: requestId });
+    const log = logger.child({ request_id: ctx.request_id });
+    let pathname = '/';
 
     try {
+      const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+      pathname = url.pathname;
       if (url.pathname === '/healthz' && req.method === 'GET') {
         sendJson(res, 200, liveness(SERVICE, version));
         return;
@@ -370,7 +410,7 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
       }
 
       if (url.pathname === '/v1/chat' && req.method === 'POST') {
-        await handleChat(req, res, requestId, authenticate(req, config.keys), log);
+        await handleChat(req, res, ctx, authenticate(req, config.keys), log);
         return;
       }
 
@@ -385,11 +425,12 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
       }
 
       if (['/v1/chat', '/v1/models', '/v1/usage', '/healthz', '/readyz'].includes(url.pathname)) {
-        const error = new AppError('bad_request', `método ${req.method ?? '?'} não suportado em ${url.pathname}`, {
-          publicMessage: 'Método não permitido.',
-        });
-        sendEnvelope(res, 405, envelopeFor(error, { request_id: requestId, service: SERVICE, version }), {
-          allow: url.pathname === '/v1/chat' ? 'POST' : 'GET',
+        const error = methodNotAllowed(
+          `método ${req.method ?? '?'} não suportado em ${url.pathname}`,
+          url.pathname === '/v1/chat' ? 'POST' : 'GET',
+        );
+        sendEnvelope(res, error.status, envelopeFor(error, { request_id: ctx.request_id, service: SERVICE, version }), {
+          ...(error.headers ?? {}),
         });
         return;
       }
@@ -399,7 +440,7 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
       log.error('requisição falhou', {
         error,
         code: isAppError(error) ? error.code : 'internal_error',
-        path: url.pathname,
+        path: pathname,
         latency_ms: Math.round(performance.now() - started),
       });
 
@@ -408,7 +449,7 @@ export function createGateway(deps: GatewayDeps): GatewayHandler {
         return;
       }
 
-      writeError(res, error, { request_id: requestId, service: SERVICE, version });
+      writeError(res, error, { request_id: ctx.request_id, service: SERVICE, version });
     }
   };
 }

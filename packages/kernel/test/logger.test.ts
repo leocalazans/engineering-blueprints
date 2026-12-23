@@ -72,3 +72,47 @@ test('logger: serializa Error de forma útil', () => {
 test('logger: silencioso não escreve', () => {
   assert.doesNotThrow(() => silentLogger().child({ a: 1 }).info('x'));
 });
+
+test('logger: campo do chamador não sobrescreve o contrato da linha', () => {
+  const { lines, sink } = collector();
+  const logger = createLogger({ service: 'api', version: '0.1.0', sink });
+
+  logger.info('msg real', { level: 'error', msg: 'forjado', service: 'outro', time: 'ontem' });
+
+  const record = JSON.parse(lines[0] ?? '{}') as Record<string, unknown>;
+  assert.equal(record['level'], 'info');
+  assert.equal(record['msg'], 'msg real');
+  assert.equal(record['service'], 'api');
+  assert.notEqual(record['time'], 'ontem');
+});
+
+test('logger: BigInt e circular não derrubam quem loga', () => {
+  const { lines, sink } = collector();
+  const logger = createLogger({ service: 'api', version: '0', sink });
+  const circular: Record<string, unknown> = { nome: 'loop' };
+  circular['self'] = circular;
+
+  assert.doesNotThrow(() => logger.info('valores estranhos', { total: 10n, circular }));
+  const record = JSON.parse(lines[0] ?? '{}') as Record<string, unknown>;
+  assert.equal(record['total'], '10');
+});
+
+test('logger: redige private_key/access_key/bearer e preserva code/cause do Error', () => {
+  const cause = new Error('conexão recusada');
+  const error = Object.assign(new Error('falha ao chamar provider', { cause }), {
+    code: 'upstream_error',
+  });
+  const redacted = redact({
+    private_key: '-----BEGIN',
+    access_key: 'AKIA',
+    bearer: 'abc',
+    error,
+  }) as Record<string, unknown>;
+
+  assert.equal(redacted['private_key'], '[redacted]');
+  assert.equal(redacted['access_key'], '[redacted]');
+  assert.equal(redacted['bearer'], '[redacted]');
+  const serialized = redacted['error'] as Record<string, unknown>;
+  assert.equal(serialized['code'], 'upstream_error');
+  assert.equal((serialized['cause'] as Record<string, unknown>)['message'], 'conexão recusada');
+});

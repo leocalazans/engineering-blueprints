@@ -2,6 +2,9 @@
 
 Stack mínimo de fundação: VPC por ambiente, sem state remoto por padrão (dev local).
 
+**Status: 🚧** — compõe só o módulo `network`; validado com `terraform validate` no CI,
+nunca aplicado em conta real. Banco, storage e runtime não existem ainda (💤).
+
 ```bash
 cp terraform.tfvars.example terraform.tfvars
 terraform init

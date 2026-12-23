@@ -32,6 +32,11 @@ Isso é o que permite escrever um stack AWS hoje e um GCP depois **sem reescreve
 | OCI | 💤 | 💤 | 💤 | 💤 |
 | Alibaba | 💤 | 💤 | 💤 | 💤 |
 
+💤 aqui significa: **o diretório nem existe** — só a interface de módulo acima está definida.
+O único código Terraform do repositório é `modules/aws/network` e o stack `stacks/aws/dev`
+que o compõe. Nenhum `apply` foi feito em conta real; a prova atual é `terraform fmt -check`
++ `validate` no CI.
+
 ## Regras
 
 1. `terraform fmt -check` e `terraform validate` verdes antes do PR.

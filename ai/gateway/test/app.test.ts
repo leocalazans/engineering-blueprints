@@ -417,3 +417,92 @@ test('http: rota desconhecida é 404 no envelope padrão', async () => {
     await harness.close();
   }
 });
+
+test('http: 405 usa code method_not_allowed (code e status concordam)', async () => {
+  const harness = await start([okAdapter('openrouter', [])]);
+  try {
+    const response = await fetch(`${harness.url}/v1/chat`);
+    const payload = (await response.json()) as { error: { code: string } };
+    assert.equal(response.status, 405);
+    assert.equal(payload.error.code, 'method_not_allowed');
+  } finally {
+    await harness.close();
+  }
+});
+
+test('http: readyz reporta uptime real do processo do gateway', async () => {
+  const harness = await start([okAdapter('openrouter', [])]);
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const ready = await fetch(`${harness.url}/readyz`);
+    const payload = (await ready.json()) as { status: string; uptime_s: number };
+    assert.equal(payload.status, 'ok');
+    assert.ok(payload.uptime_s >= 1, `uptime_s=${payload.uptime_s}`);
+  } finally {
+    await harness.close();
+  }
+});
+
+test('http: stream com usage repetido contabiliza uma vez só', async () => {
+  const adapter: ProviderAdapter = {
+    id: 'openrouter',
+    supports_streaming: true,
+    async chat() {
+      throw new Error('não usado');
+    },
+    async *stream(request) {
+      yield { type: 'delta', text: 'oi' } satisfies StreamEvent;
+      yield { type: 'usage', usage: { input_tokens: 10, output_tokens: 5, cost_usd: 0.001 } } satisfies StreamEvent;
+      yield { type: 'usage', usage: { input_tokens: 10, output_tokens: 5, cost_usd: 0.001 } } satisfies StreamEvent;
+      yield { type: 'done', id: 'x', model: request.model } satisfies StreamEvent;
+    },
+  };
+  const harness = await start([adapter]);
+  try {
+    const response = await post(harness.url, 'app_key_with_scope_0001', { ...body(), stream: true });
+    await response.text();
+    assert.equal(harness.ledger.spent('tenant_a', DAY), 0.001);
+  } finally {
+    await harness.close();
+  }
+});
+
+test('http: erro como primeiro evento do stream preserva o code do provider', async () => {
+  const adapter: ProviderAdapter = {
+    id: 'openrouter',
+    supports_streaming: true,
+    async chat() {
+      throw new Error('não usado');
+    },
+    async *stream() {
+      yield { type: 'error', code: 'rate_limited', message: 'sem cota' } satisfies StreamEvent;
+    },
+  };
+  // Só openrouter na rota: sem fallback, o cliente deve ver rate_limited (retryable).
+  const cfg = config({ routes: { chat: [{ provider: 'openrouter', model: 'm' }] } });
+  const harness = await start([adapter], { cfg });
+  try {
+    const response = await post(harness.url, 'app_key_with_scope_0001', { ...body(), stream: true });
+    const payload = (await response.json()) as { error: { code: string; retryable: boolean } };
+    assert.equal(response.status, 429);
+    assert.equal(payload.error.code, 'rate_limited');
+    assert.equal(payload.error.retryable, true);
+  } finally {
+    await harness.close();
+  }
+});
+
+test('http: request_id do corpo é devolvido quando não há header', async () => {
+  const harness = await start([okAdapter('openrouter', [])]);
+  try {
+    const response = await post(harness.url, 'app_key_with_scope_0001', {
+      ...body(),
+      request_id: 'req_do_corpo_1',
+    });
+    const payload = (await response.json()) as { request_id: string };
+    assert.equal(payload.request_id, 'req_do_corpo_1');
+    assert.equal(response.headers.get('x-request-id'), 'req_do_corpo_1');
+  } finally {
+    await harness.close();
+  }
+});

@@ -1,6 +1,6 @@
 # AGENTS.md — {{project_title}} (Angular)
 
-Status: **stub**.
+Status: **stub especificado (📐)** — só manifesto, README e este arquivo; nenhum código. Não afirme que o template roda.
 
 ## Invariantes
 

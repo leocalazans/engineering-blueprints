@@ -1,6 +1,6 @@
 # AGENTS.md — {{project_title}} (SvelteKit)
 
-Status: **stub**. Regras que valem para qualquer implementação deste template.
+Status: **stub especificado (📐)** — só manifesto, README e este arquivo; nenhum código. Não afirme que o template roda. Regras que valem para qualquer implementação deste template.
 
 ## Invariantes
 

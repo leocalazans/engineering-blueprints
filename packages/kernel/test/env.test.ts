@@ -79,3 +79,39 @@ test('env: enum restringe valores', () => {
     (error: unknown) => error instanceof EnvError && error.issues[0]?.issue.includes('development'),
   );
 });
+
+test('env: default inválido falha no boot igual a valor inválido', () => {
+  const cases = [
+    { X: { type: 'enum', values: ['a', 'b'], default: 'c' } },
+    { X: { type: 'number', default: 99, min: 1, max: 10 } },
+    { X: { type: 'number', default: 1.5, integer: true } },
+    { X: { type: 'string', default: 'ab', min_length: 4 } },
+    { X: { type: 'string', default: 'trace', pattern: /^(debug|info)$/ } },
+    { X: { type: 'url', default: 'não é url' } },
+    { X: { type: 'url', protocols: ['https:'], default: 'http://example.com' } },
+  ] as const;
+
+  for (const badSchema of cases) {
+    assert.throws(
+      () => defineEnv(badSchema, {}),
+      (error: unknown) => error instanceof EnvError && error.issues[0]?.key === 'X',
+      JSON.stringify(badSchema),
+    );
+  }
+});
+
+test('env: pattern com flag global não alterna entre chamadas', () => {
+  const globalSchema = { X: { type: 'string', pattern: /^ok$/g } } as const;
+  // RegExp global guarda lastIndex: sem reset, a segunda chamada reprovaria o mesmo valor.
+  assert.equal(defineEnv(globalSchema, { X: 'ok' }).X, 'ok');
+  assert.equal(defineEnv(globalSchema, { X: 'ok' }).X, 'ok');
+  assert.equal(defineEnv(globalSchema, { X: 'ok' }).X, 'ok');
+});
+
+test('env: valor de campo secret não aparece na mensagem de erro', () => {
+  assert.throws(
+    () => defineEnv({ FLAG: { type: 'boolean', secret: true } } as const, { FLAG: 'valor-secreto' }),
+    (error: unknown) =>
+      error instanceof EnvError && !error.message.includes('valor-secreto'),
+  );
+});

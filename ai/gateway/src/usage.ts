@@ -60,21 +60,33 @@ export function createMemoryLedger(now: () => Date = () => new Date()): MemoryLe
   const entries: UsageEntry[] = [];
 
   function inPeriod(entry: UsageEntry, period: string): boolean {
-    return entry.at.slice(0, 7) === period;
+    // Período é o mês UTC do instante: slice(0,7) erraria com offset no timestamp.
+    const at = new Date(entry.at);
+    return !Number.isNaN(at.getTime()) && periodOf(at) === period;
   }
 
   function add(bucket: Record<string, UsageBucket>, key: string, entry: UsageEntry): void {
     const current = bucket[key] ?? { requests: 0, cost_usd: 0, tokens: 0 };
     bucket[key] = {
       requests: current.requests + 1,
-      cost_usd: round(current.cost_usd + entry.cost_usd),
+      // Sem arredondar por lançamento: custo sub-micro somaria zero para sempre.
+      // O arredondamento acontece uma vez, na saída do summary.
+      cost_usd: current.cost_usd + entry.cost_usd,
       tokens: current.tokens + entry.input_tokens + entry.output_tokens,
     };
   }
 
+  function rounded(bucket: Record<string, UsageBucket>): Record<string, UsageBucket> {
+    const out: Record<string, UsageBucket> = {};
+    for (const [key, value] of Object.entries(bucket)) {
+      out[key] = { ...value, cost_usd: round(value.cost_usd) };
+    }
+    return out;
+  }
+
   return {
     get entries() {
-      return entries;
+      return [...entries];
     },
 
     spent(tenantId: string, at: Date = now()): number {
@@ -117,9 +129,9 @@ export function createMemoryLedger(now: () => Date = () => new Date()): MemoryLe
         requests: scoped.length,
         input_tokens: input,
         output_tokens: output,
-        by_model: byModel,
-        by_task: byTask,
-        by_app: byApp,
+        by_model: rounded(byModel),
+        by_task: rounded(byTask),
+        by_app: rounded(byApp),
       };
     },
   };

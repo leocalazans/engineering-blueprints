@@ -70,3 +70,28 @@ test('usage: tenant sem uso devolve zero, não undefined', () => {
   assert.equal(summary.total_cost_usd, 0);
   assert.deepEqual(summary.by_model, {});
 });
+
+test('usage: bucket não perde custo sub-micro por arredondar a cada lançamento', () => {
+  const ledger = createMemoryLedger(() => AT);
+  for (let i = 0; i < 3; i += 1) ledger.record(entry({ cost_usd: 0.0000004 }));
+
+  const summary = ledger.summary('t1', AT);
+  assert.equal(summary.total_cost_usd, 0.000001);
+  assert.equal(summary.by_model['deepseek/deepseek-chat-v3']?.cost_usd, summary.total_cost_usd);
+});
+
+test('usage: período é o mês UTC do instante, mesmo com offset no timestamp', () => {
+  const ledger = createMemoryLedger(() => AT);
+  // 2026-12-01T01:00+03:00 = 2026-11-30T22:00Z: pertence a novembro (UTC).
+  ledger.record(entry({ at: '2026-12-01T01:00:00.000+03:00', cost_usd: 0.7 }));
+
+  assert.equal(ledger.spent('t1', AT), 0.7);
+});
+
+test('usage: entries exposto é cópia, não o array interno', () => {
+  const ledger = createMemoryLedger(() => AT);
+  ledger.record(entry());
+  (ledger.entries as UsageEntry[]).push(entry({ cost_usd: 99 }));
+
+  assert.equal(ledger.spent('t1', AT), 0.002);
+});
