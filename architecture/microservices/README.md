@@ -1,6 +1,9 @@
 # Microservices
 
-> **Status: 📐** — último da fila, de propósito.
+> **Status: 📐 guia** — último da fila, de propósito. Nenhum serviço
+> extraído existe neste repo; o pré-requisito executável (monólito modular
+> com fronteira testada) existe em [modular-monolith](../modular-monolith).
+> Extrair antes disso é pagar custo distribuído sem autonomia.
 
 ## Problema
 

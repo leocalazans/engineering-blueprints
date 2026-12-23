@@ -1,6 +1,9 @@
 # Serverless
 
-> **Status: 📐**
+> **Status: 📐 guia** — nenhuma função serverless executável neste repo.
+> O handler de webhook de `ai/channels` e o gateway são processos HTTP
+> comuns; virar função é decisão de deploy (IaC + cold start medido),
+> não de código — o guia abaixo diz quando vale.
 
 ## Problema
 

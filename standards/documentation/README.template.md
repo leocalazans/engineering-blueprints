@@ -7,13 +7,13 @@ Copie, apague os comentários e preencha. Não deixe seção vazia: remova-a.
 
 > Uma frase: o que é e para quem.
 
-| | |
-|---|---|
+|             |                                                |
+| ----------- | ---------------------------------------------- |
 | **Família** | template / architecture / infra / ai / package |
-| **Nível** | core / template / reference / iac / stub |
-| **Status** | ✅ / 🚧 / 📐 / 💤 |
-| **Stack** | ex.: Vite 6, React 19, TypeScript 5.8 |
-| **Node** | >= 24 |
+| **Nível**   | core / template / reference / iac / stub       |
+| **Status**  | ✅ / 🚧 / 📐 / 💤                              |
+| **Stack**   | ex.: Vite 6, React 19, TypeScript 5.8          |
+| **Node**    | >= 24                                          |
 
 ## Problema que resolve
 
@@ -46,9 +46,9 @@ Decisões relevantes: link para o ADR.
 
 ## Configuração
 
-| Variável | Obrigatória | Default | Descrição |
-|---|---|---|---|
-| `PORT` | não | `3000` | porta HTTP |
+| Variável | Obrigatória | Default | Descrição  |
+| -------- | ----------- | ------- | ---------- |
+| `PORT`   | não         | `3000`  | porta HTTP |
 
 Segredos nunca entram aqui — só em `.env.example`.
 

@@ -1,41 +1,75 @@
 # ai/eval
 
-> **Status: 📐 especificado — README + `datasets/example.jsonl` (5 casos de exemplo).** Não há runner, juiz LLM nem gate no CI; nada aqui mede qualidade hoje.
+> **Status: ✅ runner + testes** — dataset JSONL, scorers determinísticos,
+> relatório Markdown, gate por score mínimo e casos de harness (tool use/
+> guardrail) rodando no mesmo runner. Juiz LLM **não** implementado (é
+> scorer adicional futuro, nunca o único sinal).
 
 ## Responsabilidade
 
-Transformar "parece bom" em número. Toda mudança de prompt, modelo, chunking ou índice passa
-por aqui antes do merge.
+Transformar "parece bom" em número. Toda mudança de prompt, modelo,
+chunking ou índice passa por aqui antes do merge.
+
+## Rodar (custo zero por padrão)
+
+```bash
+cd ai/eval
+node src/cli.ts datasets/example.jsonl datasets/harness.jsonl
+# provider fake determinístico, gate 1.0 — se cair, o runner regrediu
+```
+
+Contra modelo real, sem chave paga:
+
+```bash
+# Ollama local
+AI_BASE_URL=http://localhost:11434/v1 AI_MODEL=qwen2.5:7b-instruct \
+  node src/cli.ts datasets/example.jsonl --provider openai --min-score 0.6
+
+# OpenRouter BYOK (modelo :free por padrão quando só a chave existe)
+OPENROUTER_API_KEY=... node src/cli.ts datasets/example.jsonl --provider openai
+
+# relatório em arquivo (para colar no PR)
+node src/cli.ts datasets/example.jsonl --report relatorio.md
+```
+
+Env: `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY` (mesma convenção do
+harness). Exit code ≠ 0 quando o score fica abaixo do gate — é assim que
+entra no CI. O fake **não** finge ser um LLM bom: ele prova o runner.
+Fake verde + modelo real vermelho = o eval fazendo o trabalho dele.
 
 ## Formato do dataset (JSONL)
 
 ```jsonl
 {"id":"rag-001","task":"chat","input":"Qual o prazo de devolução do plano Pro?","expected":{"must_contain":["30 dias"],"must_cite":["politica-devolucao.md"],"must_not_contain":["plano Starter"]},"tags":["rag","billing"]}
-{"id":"ext-014","task":"extract","input":"<contrato>…</contrato>","expected":{"schema":"invoice.v1","fields":{"total":1290.0,"currency":"BRL"}},"tags":["structured"]}
+{"id":"ext-001","task":"extract","input":"Fatura de 1.290,00 BRL...","expected":{"fields":{"total":1290.0,"currency":"BRL"}},"tags":["structured"]}
 ```
 
-Ver [`datasets/example.jsonl`](./datasets/example.jsonl).
+Scorers: `must_contain`, `must_not_contain`, `must_cite`, `fields`
+(exact-match por campo). Comparação sem acento/caixa.
 
-## Métricas (por tarefa, não uma só)
+**Casos de harness** (`datasets/harness.jsonl`): o caso traz
+`harness.script` (modelo roteirizado) + `allowlist`, roda no
+`ai/harness` de verdade e confere `expected.tool_calls` /
+`expected.refused_tools` — é onde guardrail anti-indução vira número.
 
-| Tarefa | Métrica primária | Guardrails |
-|---|---|---|
-| chat/RAG | faithfulness (resposta sustentada pelo contexto) + citation recall | latência p95, custo/req |
-| extract | exact-match por campo + schema válido | taxa de reparo de JSON |
-| summarize | cobertura de fatos-chave | tamanho, custo |
-| agent/tool | taxa de conclusão de tarefa | nº de passos, chamadas falhas |
+## Relatório
+
+Score total e por tarefa, custo somado (US$), latência p50 e tabela
+caso a caso com a falha exata. Custo entra no eval: resposta perfeita por
+10× o custo é regressão.
 
 ## Regras
 
-1. **Dataset dourado versionado** no repo; mudar caso exige justificativa no PR.
-2. **Score mínimo no CI**: cair abaixo do baseline por tarefa quebra o build.
-3. **Comparação A/B do mesmo dataset**, com mesmo `temperature` e `max_tokens`.
-4. **Custo entra no eval.** Resposta perfeita por 10× o custo é regressão.
-5. **PII fora do dataset.** Se precisa testar com dado real, anonimize na ingestão.
+1. **Dataset dourado versionado**; mudar caso exige justificativa no PR.
+2. **Gate no CI**: score abaixo do mínimo quebra o build (exit ≠ 0).
+3. **Comparação A/B no mesmo dataset** e mesmo provider/configuração.
+4. **PII fora do dataset.**
+5. Dataset atual é de exemplo (5 + 8 casos, incluindo adversariais de indução/nível 3/mock/budget). Crescer para casos reais do
+   produto é o trabalho contínuo — o runner já suporta.
 
-## O que falta para `✅`
+## Verificar
 
-- [ ] Runner (`node --test` com `--test-name-pattern=eval`) lendo JSONL
-- [ ] Juiz LLM com prompt versionado + fallback determinístico (regex/campo)
-- [ ] Relatório Markdown no PR (tabela por tarefa, delta vs baseline)
-- [ ] Dataset inicial com 30 casos reais (3 tarefas)
+```bash
+npm test --workspace @blueprints/ai-eval
+npm run eval --workspace @blueprints/ai-eval
+```

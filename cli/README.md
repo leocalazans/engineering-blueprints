@@ -20,9 +20,11 @@ npm run bp -- new ../api --template laravel
    ser um nome de pacote npm válido.
 5. Escreve `generated_at` / `with_ai` no `.blueprint.json` (proveniência) e mostra os próximos passos.
 
-O template `react` já nasce consumindo o AETHER de verdade: dependência `aether-ds`
-no `package.json` gerado, imports em `src/main.tsx` e atributos `data-aether-*` no
-`index.html` — nenhum token copiado à mão.
+Todos os templates nascem consumindo o AETHER de verdade: dependência `aether-ds`
+no `package.json` gerado, componentes `aet-*`, tokens `--aet-*` (zero hex literal) e
+atributos `data-aether-*` no HTML/Blade — nenhum token copiado à mão. React, Vue,
+Svelte e Angular são ✅ (install + build provados no projeto gerado); Laravel é 🚧
+até o boot PHP ser provado numa máquina com PHP/composer (assets já provados).
 
 ## Manifesto
 
@@ -36,6 +38,11 @@ no `package.json` gerado, imports em `src/main.tsx` e atributos `data-aether-*` 
   "level": "template"
 }
 ```
+
+Campo opcional `next_steps` (array de strings, aceita os mesmos tokens): quando
+presente, o `bp new` imprime esses passos em vez do padrão `cp .env.example` +
+`npm install && npm run dev` — é o caso do Laravel (composer/artisan) e do Angular
+(sem `.env`).
 
 ## Por que não usar um gerador genérico (Yeoman/cookiecutter)
 

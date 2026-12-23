@@ -5,6 +5,6 @@
  * um módulo para *aumentar* o `react`, não substituí-lo).
  */
 
-declare module 'aether-ds';
-declare module 'aether-ds/css';
-declare module 'aether-ds/components.css';
+declare module "aether-ds";
+declare module "aether-ds/css";
+declare module "aether-ds/components.css";

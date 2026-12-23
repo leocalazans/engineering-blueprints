@@ -43,14 +43,14 @@ Nunca declare uma tarefa concluída só porque o arquivo foi escrito: **rode `np
 
 ## Onde as coisas vivem
 
-| Preciso de… | Vá para |
-|---|---|
-| contrato de erro / health / env / auth | `packages/kernel/src/` |
-| contrato e cliente do gateway de IA | `packages/ai-sdk/src/` |
-| regra de estilo, commit, release | `standards/` |
-| decisão arquitetural e "quando não usar" | `docs/adr/` |
-| novo app inicial | `templates/<stack>/` + `.blueprint.json` |
-| infraestrutura | `infra/modules/<cloud>/<capacidade>/` |
+| Preciso de…                              | Vá para                                  |
+| ---------------------------------------- | ---------------------------------------- |
+| contrato de erro / health / env / auth   | `packages/kernel/src/`                   |
+| contrato e cliente do gateway de IA      | `packages/ai-sdk/src/`                   |
+| regra de estilo, commit, release         | `standards/`                             |
+| decisão arquitetural e "quando não usar" | `docs/adr/`                              |
+| novo app inicial                         | `templates/<stack>/` + `.blueprint.json` |
+| infraestrutura                           | `infra/modules/<cloud>/<capacidade>/`    |
 
 ## Como adicionar um módulo
 

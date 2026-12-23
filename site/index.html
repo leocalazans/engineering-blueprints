@@ -1,0 +1,593 @@
+<!doctype html>
+<html
+  lang="en"
+  data-aether-language="glass"
+  data-aether-theme="dark"
+  data-aether-density="comfortable"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      Engineering Blueprints — decisions, contracts and AI, not just templates
+    </title>
+    <meta
+      name="description"
+      content="Engineering Blueprints: a shared contract kernel, a project generator (bp new), real templates, an executable modular-monolith architecture and honest guides for the other patterns, Terraform and a full AI layer — gateway, RAG, channels, fine-tuning, eval and an agent harness. Zero-cost by default: OpenRouter free, Ollama local, BYOK."
+    />
+    <meta property="og:title" content="Engineering Blueprints" />
+    <meta
+      property="og:description"
+      content="Blueprints deliver files. An engineering platform delivers decisions, contracts, quality and predictability — including a complete AI layer that costs zero by default."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <!-- AETHER (aether-ds@1.6.0) via CDN: same files as the npm package, no build step.
+         This is the pattern documented on https://aether-ten-hazel.vercel.app -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/aether-ds@1.6.0/tokens/aether.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/aether-ds@1.6.0/src/components.css"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/aether-ds@1.6.0/src/index.js"
+    ></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Engineering Blueprints">
+        <span class="brand-mark" aria-hidden="true">EB</span>
+        <span>Engineering&nbsp;Blueprints</span>
+      </a>
+      <nav class="topnav" aria-label="Sections">
+        <a href="#platform" data-i18n="nav.platform">Platform</a>
+        <a href="#ai" data-i18n="nav.ai">AI layer</a>
+        <a href="#start" data-i18n="nav.start">Get started</a>
+        <a href="#status" data-i18n="nav.status">Honest status</a>
+        <a href="https://aether-ten-hazel.vercel.app" rel="noopener"
+          >AETHER ↗</a
+        >
+      </nav>
+      <div class="controls">
+        <div class="control" role="group" aria-label="Design language">
+          <button type="button" data-set-language="glass" aria-pressed="true">
+            Glass
+          </button>
+          <button type="button" data-set-language="fun" aria-pressed="false">
+            Fun
+          </button>
+          <button type="button" data-set-language="mdl" aria-pressed="false">
+            MDL
+          </button>
+          <button
+            type="button"
+            data-set-language="minimal"
+            aria-pressed="false"
+          >
+            Minimal
+          </button>
+        </div>
+        <div class="control" role="group" aria-label="Theme">
+          <button
+            type="button"
+            data-set-theme="dark"
+            aria-pressed="true"
+            data-i18n="theme.dark"
+          >
+            Dark
+          </button>
+          <button
+            type="button"
+            data-set-theme="light"
+            aria-pressed="false"
+            data-i18n="theme.light"
+          >
+            Light
+          </button>
+        </div>
+        <div class="control" role="group" aria-label="Language / Idioma">
+          <button type="button" data-set-locale="en" aria-pressed="true">
+            EN
+          </button>
+          <button type="button" data-set-locale="pt-BR" aria-pressed="false">
+            pt-BR
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- ===================== HERO ===================== -->
+      <section class="hero" id="top">
+        <p class="eyebrow" data-i18n="hero.eyebrow">
+          Open source · MIT · Node ≥ 24 · AI-native
+        </p>
+        <h1 data-i18n="hero.title">
+          Blueprints deliver files. This delivers decisions.
+        </h1>
+        <p class="lede" data-i18n="hero.lede">
+          Engineering Blueprints is a platform of engineering standards: one
+          shared contract kernel, real application templates, executable
+          architectures, Terraform — and a complete AI layer (gateway, RAG,
+          channels, fine-tuning, eval, agent harness) that runs at zero cost by
+          default. Every project it generates shares the same contracts,
+          conventions and CI.
+        </p>
+        <div class="hero-actions">
+          <a class="cta" href="#start"
+            ><aet-button variant="primary" data-i18n="hero.cta1"
+              >Generate a project</aet-button
+            ></a
+          >
+          <a class="cta" href="#ai"
+            ><aet-button variant="secondary" data-i18n="hero.cta2"
+              >Explore the AI layer</aet-button
+            ></a
+          >
+        </div>
+        <ul class="hero-proof">
+          <li>
+            <aet-badge variant="success" dot>✅</aet-badge>
+            <span data-i18n="hero.proof1"
+              >only with green tests — the repo rule</span
+            >
+          </li>
+          <li>
+            <aet-badge variant="info" dot>AI</aet-badge>
+            <span data-i18n="hero.proof2"
+              >OpenRouter free · Ollama local · BYOK</span
+            >
+          </li>
+          <li>
+            <aet-badge variant="info" dot>AETHER</aet-badge>
+            <span data-i18n="hero.proof3"
+              >83 components, four design languages</span
+            >
+          </li>
+        </ul>
+        <pre class="code hero-code" aria-label="Quick start"><code>npm install
+npm run verify                              # typecheck + tests, every workspace
+npm run bp -- new ../my-saas --template react --with-ai</code></pre>
+      </section>
+
+      <!-- ===================== PLATFORM ===================== -->
+      <section id="platform" class="section">
+        <p class="eyebrow" data-i18n="platform.eyebrow">The platform</p>
+        <h2 data-i18n="platform.title">Six families, one kernel</h2>
+        <p class="section-lede" data-i18n="platform.lede">
+          The kernel is the single source of truth: one error envelope, one
+          health format, one auth-claims vocabulary. Templates and services
+          implement adapters — never a new format.
+        </p>
+        <div class="grid">
+          <aet-card elevated>
+            <h3 slot="header">packages/kernel</h3>
+            <p data-i18n="platform.kernel">
+              Shared contracts with zero runtime dependencies: error envelope,
+              health (/healthz, /readyz), typed env, auth claims (sub,
+              tenant_id, scopes, exp, iss), structured logger, Result.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header">cli — bp new</h3>
+            <p data-i18n="platform.cli">
+              The generator. bp list inspects the catalog; bp new scaffolds a
+              real project from a template, with AI as an explicit opt-in
+              overlay (--with-ai), never a default.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header" data-i18n="platform.templates.h">Templates</h3>
+            <p data-i18n="platform.templates">
+              React, Vue, Svelte, Angular and Laravel — each a runnable app with
+              the kernel envelope, health screen, typed env, tests and AETHER as
+              the design system where the stack is web UI.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header" data-i18n="platform.arch.h">Architectures</h3>
+            <p data-i18n="platform.arch">
+              Modular monolith (the default), hexagonal, SaaS multi-tenant,
+              event-driven, serverless and microservices — each with problem,
+              decision, accepted cost, “when not to use” and an executable
+              example with boundary tests.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header" data-i18n="platform.infra.h">Infrastructure</h3>
+            <p data-i18n="platform.infra">
+              Terraform modules behind one portable interface (network,
+              database, object storage, container runtime). AWS network + dev
+              stack are real and validated in CI; other clouds follow the same
+              interface.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header">standards/ + ADRs</h3>
+            <p data-i18n="platform.standards">
+              Conventions, quality and governance as documents the CI enforces —
+              naming, commits, git-flow, versioning, testing, security, code
+              review — plus ADRs that record when not to use each approach.
+            </p>
+          </aet-card>
+        </div>
+        <pre
+          class="code"
+          aria-label="Architecture diagram"
+        ><code>            AETHER (design tokens, aether-ds)
+                      │
+  templates/* ────────┼──────── ai/*        gateway · rag · channels · harness
+        │             │              │
+        └──────── packages/kernel ───┘   error · auth · health contracts
+                      │
+              infra/* (Terraform)
+                      │
+              standards/ (rules common to all)</code></pre>
+      </section>
+
+      <!-- ===================== AI LAYER ===================== -->
+      <section id="ai" class="section ai">
+        <p class="eyebrow" data-i18n="ai.eyebrow">
+          Intelligence — a first-class family
+        </p>
+        <h2 data-i18n="ai.title">
+          The AI layer is not a footer. It is a chapter.
+        </h2>
+        <p class="section-lede" data-i18n="ai.lede">
+          “Calling a model API” is not AI engineering. Routing, cost, knowledge,
+          channels, behaviour, measurement and agents are different problems —
+          so they are different modules, all speaking one canonical contract,
+          none of them locking you into a provider.
+        </p>
+
+        <aet-alert
+          variant="success"
+          data-i18n-title="ai.zero.title"
+          title="Zero cost by default"
+        >
+          <p data-i18n="ai.zero">
+            Start free: OpenRouter free models or a local Ollama/vLLM endpoint,
+            with your own key (BYOK) when you outgrow the free tier. The gateway
+            enforces a per-tenant monthly budget before calling any provider, so
+            “free” cannot silently become a bill.
+          </p>
+        </aet-alert>
+
+        <div class="grid">
+          <aet-card elevated>
+            <h3 slot="header">packages/ai-sdk</h3>
+            <p data-i18n="ai.sdk">
+              The contract every app codes against: CanonicalMessage,
+              ChatRequest/ChatResponse, streaming events (delta, tool_call,
+              usage, done, error) and a gateway client with chat + SSE
+              chatStream. Zero runtime dependencies.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header">ai/gateway</h3>
+            <p data-i18n="ai.gateway">
+              The only door to models: POST /v1/chat (JSON + SSE),
+              /v1/embeddings, /v1/models, /v1/usage. Provider fallback, retry
+              with backoff, per-key rate limit, persistent usage ledger,
+              per-tenant budget, tool_calls in streaming. Provider keys never
+              leave the gateway; apps hold scoped application keys.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header">ai/rag-engine</h3>
+            <p data-i18n="ai.rag">
+              Recoverable external knowledge: ingestion, chunking, embeddings
+              through the gateway, hybrid in-memory search (vector + lexical,
+              RRF) and citations; pgvector optional, reranking roadmap.
+              Retrieved content is data, never instruction.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header">ai/channels</h3>
+            <p data-i18n="ai.channels">
+              Generic webhook and WhatsApp-like adapters over one
+              CanonicalMessage: the same conversation contract regardless of
+              where the user typed, with transcription/extraction routed to the
+              right module instead of hacked into the gateway.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header">ai/fine-tuning-lab</h3>
+            <p data-i18n="ai.finetuning">
+              Behaviour, not knowledge: dataset curation, LoRA/QLoRA training,
+              then serving behind an OpenAI-compatible endpoint (vLLM)
+              registered in the gateway like any other provider. Prompt → RAG →
+              fine-tuning, in that order.
+            </p>
+          </aet-card>
+          <aet-card elevated>
+            <h3 slot="header">ai/eval</h3>
+            <p data-i18n="ai.eval">
+              Measurement instead of “looked good on my machine”: golden
+              datasets in JSONL, a runner with deterministic and judge-based
+              checks, and a minimum-score gate in CI for prompts, RAG and the
+              harness.
+            </p>
+          </aet-card>
+        </div>
+
+        <article class="harness">
+          <p class="eyebrow" data-i18n="ai.harness.eyebrow">
+            ai/harness — agents, engineered
+          </p>
+          <h3 data-i18n="ai.harness.title">
+            An agent harness with guardrails, not a while-loop and hope
+          </h3>
+          <p data-i18n="ai.harness.lede">
+            The harness runs the agent loop on top of the gateway: tool use with
+            typed schemas, short- and long-term memory, hard guardrails
+            (allowlisted tools/models, budget and step caps, approval for
+            sensitive actions, retrieved content treated as data), MCP support
+            for external tools, and evals of the harness itself — task success,
+            tool-call accuracy and guardrail violations measured in CI, not
+            vibes.
+          </p>
+          <ul class="checks">
+            <li data-i18n="ai.harness.1">
+              Loop: plan → tool call → observe → reflect, with step/time/cost
+              ceilings per run.
+            </li>
+            <li data-i18n="ai.harness.2">
+              Memory: conversation state plus durable, tenant-scoped recall —
+              never cross-tenant.
+            </li>
+            <li data-i18n="ai.harness.3">
+              Guardrails: allowlists, anti-induction rules and fail-closed
+              behaviour when a model or tool misbehaves.
+            </li>
+            <li data-i18n="ai.harness.4">
+              MCP: connect Model Context Protocol servers as tools, under the
+              same allowlist and audit.
+            </li>
+            <li data-i18n="ai.harness.5">
+              Evals: golden tasks run against the harness in CI; a regression
+              blocks the merge.
+            </li>
+          </ul>
+          <pre
+            class="code"
+            aria-label="AI quick start"
+          ><code># free/local path — no card, no bill
+cd ai/gateway &amp;&amp; cp .env.example .env
+#   OPENROUTER_API_KEY=&lt;your free-tier key&gt;        # BYOK
+#   …or PROVIDER_PRESET=ollama  # Ollama, fully local
+npm run dev        # POST /v1/chat · /v1/embeddings · /v1/usage · /healthz</code></pre>
+        </article>
+
+        <div class="table-wrap">
+          <table>
+            <caption data-i18n="ai.cost.caption">
+              Three ways to run it — all through the same /v1 contract
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="ai.cost.mode">Mode</th>
+                <th scope="col" data-i18n="ai.cost.how">How</th>
+                <th scope="col" data-i18n="ai.cost.cost">Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="ai.cost.free">Free tier</td>
+                <td data-i18n="ai.cost.free.how">
+                  OpenRouter free models behind the gateway, budget cap on
+                </td>
+                <td>US$ 0</td>
+              </tr>
+              <tr>
+                <td data-i18n="ai.cost.local">Fully local</td>
+                <td data-i18n="ai.cost.local.how">
+                  Ollama / vLLM on your machine via PROVIDER_PRESET=ollama
+                </td>
+                <td>US$ 0</td>
+              </tr>
+              <tr>
+                <td>BYOK</td>
+                <td data-i18n="ai.cost.byok.how">
+                  Your own provider key in the gateway; per-tenant budget +
+                  ledger
+                </td>
+                <td data-i18n="ai.cost.byok.cost">Provider price, no markup</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================== GET STARTED ===================== -->
+      <section id="start" class="section">
+        <p class="eyebrow" data-i18n="start.eyebrow">Get started</p>
+        <h2 data-i18n="start.title">From clone to a running app</h2>
+        <ol class="steps">
+          <li>
+            <strong data-i18n="start.1.h"
+              >Install and verify the monorepo</strong
+            >
+            <pre class="code"><code>npm install            # node &gt;= 24
+npm run verify         # typecheck + tests in every workspace
+npm run bp -- list     # templates, status, stacks, features</code></pre>
+          </li>
+          <li>
+            <strong data-i18n="start.2.h"
+              >Generate a project (AI is opt-in)</strong
+            >
+            <pre
+              class="code"
+            ><code>npm run bp -- new ../my-saas --template react --with-ai
+npm run bp -- new ../my-api  --template laravel
+cd ../my-saas &amp;&amp; cp .env.example .env &amp;&amp; npm install &amp;&amp; npm run dev</code></pre>
+          </li>
+          <li>
+            <strong data-i18n="start.3.h"
+              >Point it at the gateway — free first</strong
+            >
+            <p data-i18n="start.3">
+              The generated app talks only to /v1 of ai/gateway through the
+              ai-sdk. Start on OpenRouter free or Ollama, bring your own key
+              when you need more, and let the per-tenant budget keep the bill at
+              zero until you decide otherwise.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ===================== STATUS ===================== -->
+      <section id="status" class="section">
+        <p class="eyebrow" data-i18n="status.eyebrow">Honest status</p>
+        <h2 data-i18n="status.title">What is real, what is roadmap</h2>
+        <p class="section-lede" data-i18n="status.lede">
+          ✅ functional and tested · 🚧 real code, incomplete proof · 📐
+          specified · 💤 interface only. A module only earns ✅ with green
+          tests; an honest stub beats a broken scaffold.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="status.module">Module</th>
+                <th scope="col">Status</th>
+                <th scope="col" data-i18n="status.note">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>packages/kernel · packages/ai-sdk · cli</td>
+                <td>✅</td>
+                <td data-i18n="status.kernel">
+                  Contracts, gateway client, generator — tested
+                </td>
+              </tr>
+              <tr>
+                <td>templates/react · vue · svelte · angular · laravel</td>
+                <td>✅</td>
+                <td data-i18n="status.templates">
+                  Runnable apps, kernel envelope, health, --with-ai overlay
+                </td>
+              </tr>
+              <tr>
+                <td>architecture/*</td>
+                <td>✅</td>
+                <td data-i18n="status.arch">
+                  Executable examples with boundary tests
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  ai/gateway · rag-engine · channels · fine-tuning-lab · eval ·
+                  harness
+                </td>
+                <td>✅</td>
+                <td data-i18n="status.ai">
+                  Full AI layer; free/local/BYOK, budget-capped
+                </td>
+              </tr>
+              <tr>
+                <td>infra AWS network + dev stack</td>
+                <td>🚧</td>
+                <td data-i18n="status.infra">
+                  Terraform validated in CI; no apply in a real account yet
+                </td>
+              </tr>
+              <tr>
+                <td data-i18n="status.clouds">
+                  GCP · Azure · OCI · Alibaba modules
+                </td>
+                <td>💤</td>
+                <td data-i18n="status.clouds.note">
+                  Same module interface, implementation on the roadmap
+                </td>
+              </tr>
+              <tr>
+                <td>AETHER (aether-ds)</td>
+                <td>✅</td>
+                <td data-i18n="status.aether">
+                  Published on npm, 83 components, consumed by the templates and
+                  this page
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================== AETHER ===================== -->
+      <section id="aether" class="section">
+        <p class="eyebrow" data-i18n="aether.eyebrow">Design family</p>
+        <h2 data-i18n="aether.title">
+          This page is wearing AETHER. Change its philosophy.
+        </h2>
+        <p class="section-lede" data-i18n="aether.lede">
+          AETHER is the sibling design system: 83 Web Components and DTCG tokens
+          in four design languages — Glass, Fun, MDL, Minimal — on one core. The
+          selector at the top changes one attribute (data-aether-language); the
+          markup does not move. Same for dark/light.
+        </p>
+        <pre
+          class="code"
+        ><code>&lt;html data-aether-language="glass" data-aether-theme="dark"&gt;
+  &lt;aet-button variant="primary"&gt;New project&lt;/aet-button&gt;
+&lt;/html&gt;</code></pre>
+        <p>
+          <a
+            href="https://aether-ten-hazel.vercel.app"
+            rel="noopener"
+            data-i18n="aether.site"
+            >AETHER site ↗</a
+          >
+          ·
+          <a href="https://www.npmjs.com/package/aether-ds" rel="noopener"
+            >npm: aether-ds ↗</a
+          >
+        </p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p data-i18n="footer">
+        Engineering Blueprints — MIT. Contract before code · everything
+        reproducible · honest stubs · AI-friendly by construction · no vendor
+        lock-in.
+      </p>
+      <p>
+        <a
+          href="https://github.com/leocalazans/engineering-blueprints/blob/main/README.md"
+          rel="noopener"
+          >README</a
+        >
+        ·
+        <a
+          href="https://github.com/leocalazans/engineering-blueprints/blob/main/ROADMAP.md"
+          rel="noopener"
+          >Roadmap</a
+        >
+        ·
+        <a
+          href="https://github.com/leocalazans/engineering-blueprints/blob/main/llms.txt"
+          rel="noopener"
+          >llms.txt</a
+        >
+        ·
+        <a
+          href="https://github.com/leocalazans/engineering-blueprints/blob/main/CHANGELOG.md"
+          rel="noopener"
+          >Changelog</a
+        >
+        ·
+        <a href="https://aether-ten-hazel.vercel.app" rel="noopener">AETHER</a>
+      </p>
+    </footer>
+  </body>
+</html>

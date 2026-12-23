@@ -19,12 +19,12 @@ aponte `VITE_AI_GATEWAY_URL` direto para a URL pública do gateway (`.../v1`).
 ## Como usar
 
 ```tsx
-import { streamChat, text } from './lib/ai.ts';
+import { streamChat, text } from "./lib/ai.ts";
 
-for await (const event of streamChat([text('user', 'resuma o contrato')])) {
-  if (event.type === 'delta') setOutput((prev) => prev + event.text);
-  if (event.type === 'usage') console.info('custo', event.usage.cost_usd);
-  if (event.type === 'error') setError(event.message);
+for await (const event of streamChat([text("user", "resuma o contrato")])) {
+  if (event.type === "delta") setOutput((prev) => prev + event.text);
+  if (event.type === "usage") console.info("custo", event.usage.cost_usd);
+  if (event.type === "error") setError(event.message);
 }
 ```
 
@@ -35,7 +35,7 @@ Eventos possíveis (mesma união de `@blueprints/ai-sdk/types`): `delta`,
 ## Regras
 
 1. O browser **nunca** fala com OpenRouter/OpenAI. Só com o gateway.
-2. `VITE_AI_APP_KEY` é a chave da *aplicação* no gateway, com escopo e orçamento — não é a chave do provider.
+2. `VITE_AI_APP_KEY` é a chave da _aplicação_ no gateway, com escopo e orçamento — não é a chave do provider.
 3. Custo por requisição vem no evento `usage`. Registre; não estime.
 4. Streaming não justifica store global: `useState` no componente consumidor resolve.
 5. Cancelamento: passe um `AbortSignal` do botão "parar" e trate o `AbortError`

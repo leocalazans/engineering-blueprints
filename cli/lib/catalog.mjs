@@ -1,5 +1,5 @@
-import { readdir, readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 
 /**
  * Lê todos os templates com `.blueprint.json` válido.
@@ -18,7 +18,7 @@ export async function loadCatalog(templatesDir) {
     if (!entry.isDirectory()) continue;
     const dir = path.join(templatesDir, entry.name);
     try {
-      const raw = await readFile(path.join(dir, '.blueprint.json'), 'utf8');
+      const raw = await readFile(path.join(dir, ".blueprint.json"), "utf8");
       const manifest = JSON.parse(raw);
       catalog.push({
         name: manifest.name ?? entry.name,
@@ -27,6 +27,11 @@ export async function loadCatalog(templatesDir) {
         stack: manifest.stack,
         features: manifest.features ?? [],
         overlays: manifest.overlays ?? {},
+        // Passos pós-geração próprios do template (ex.: Laravel precisa de
+        // composer/artisan, não só npm). Sem isto, o bp usa o padrão npm.
+        nextSteps: Array.isArray(manifest.next_steps)
+          ? manifest.next_steps
+          : [],
       });
     } catch {
       // diretório sem manifesto: ignorado de propósito

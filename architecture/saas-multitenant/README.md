@@ -1,6 +1,10 @@
 # SaaS Multi-tenant
 
-> **Status: 📐**
+> **Status: 📐 guia, com fatia executável** — claims do kernel, repositório
+> que exige tenant e teste de isolamento (A não lê recurso de B) rodam no
+> [modular monolith](../modular-monolith). RLS no Postgres, RBAC completo
+> e limites por plano seguem como guia abaixo — sem RLS, a defesa é só de
+> aplicação, e isso está declarado.
 
 ## Problema
 
@@ -34,11 +38,11 @@ flowchart LR
 
 ## Comparação das estratégias
 
-| Estratégia | Isolamento | Custo | Use quando |
-|---|---|---|---|
-| Linha (`tenant_id`) | lógico | baixo | default: milhares de tenants pequenos |
-| Schema por tenant | médio | migração N× | dezenas de tenants, exigência contratual |
-| Banco/instância por tenant | forte | alto | enterprise, residência de dados, poucos clientes |
+| Estratégia                 | Isolamento | Custo       | Use quando                                       |
+| -------------------------- | ---------- | ----------- | ------------------------------------------------ |
+| Linha (`tenant_id`)        | lógico     | baixo       | default: milhares de tenants pequenos            |
+| Schema por tenant          | médio      | migração N× | dezenas de tenants, exigência contratual         |
+| Banco/instância por tenant | forte      | alto        | enterprise, residência de dados, poucos clientes |
 
 ## Custo aceito
 

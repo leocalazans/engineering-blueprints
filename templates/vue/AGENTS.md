@@ -1,18 +1,33 @@
 # AGENTS.md — {{project_title}} (Vue)
 
-Status: **stub especificado (📐)** — só manifesto, README e este arquivo; nenhum código. Não afirme que o template roda. Se você foi convidado a implementar, siga o README deste diretório.
+SPA Vite + Vue 3.5 + TS, `<script setup lang="ts">`. Sem SSR, sem router ainda.
+Consome uma API que fala o envelope de erro de `@blueprints/kernel`.
+Interface no AETHER (`aether-ds`, Web Components `aet-*`).
 
-## Invariantes (valem para o template inteiro)
+## Comandos
+
+```bash
+npm install
+npm run typecheck   # vue-tsc --noEmit
+npm run build
+npm run dev
+```
+
+## Invariantes
 
 1. `src/lib/api.ts` é o único lugar com `fetch` e o único que conhece o envelope de erro.
-2. Pinia **não** guarda dados de servidor. Dados remotos: `@tanstack/vue-query`.
-3. `<script setup lang="ts">` sempre. Sem Options API.
-4. Props e emits tipados; sem `any`.
-5. `VITE_*` lido apenas em `lib/env.ts`.
+2. Pinia **não** guarda dados de servidor (quando entrar: só estado de UI; dado remoto
+   é `@tanstack/vue-query`). Não adicione store sem tela que precise.
+3. `<script setup lang="ts">` sempre. Sem Options API. Props e emits tipados; sem `any`.
+4. `VITE_*` lido apenas em `lib/` (hoje: `lib/api.ts`).
+5. **Visual é AETHER**: componente `aet-*` que existe no manifest do pacote
+   (`aether-ds/manifest`), layout com tokens `var(--aet-*)`. Nada de hex literal,
+   token copiado ou variante inventada. Linguagem/tema/densidade são os atributos
+   `data-aether-*` do `index.html` — trocar identidade é trocar atributo.
+6. `aet-*` é custom element: o `isCustomElement` do `vite.config.ts` fica.
 
-## Como implementar do zero
+## Proibido
 
-1. Copie o contrato de `templates/react/src/lib/api.ts` (é o mesmo, sem React).
-2. Implemente `App.vue` com os três estados de health.
-3. Adicione o composable de chat no overlay `--with-ai`.
-4. Rode `npm run build` e `npx vue-tsc --noEmit` — os dois precisam passar.
+- `fetch`/`import.meta.env.VITE_*` fora de `lib/`.
+- Recriar token/componente que o AETHER já entrega, ou colar hex do AETHER no CSS.
+- Usar `aet-*`/variante sem conferir o manifest do pacote.

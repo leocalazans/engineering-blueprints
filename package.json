@@ -10,7 +10,13 @@
   "workspaces": [
     "packages/*",
     "cli",
-    "ai/gateway"
+    "ai/gateway",
+    "ai/harness",
+    "ai/rag-engine",
+    "ai/channels",
+    "ai/fine-tuning-lab",
+    "ai/eval",
+    "architecture/modular-monolith"
   ],
   "scripts": {
     "bp": "node cli/bin/bp.mjs",

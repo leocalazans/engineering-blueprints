@@ -1,7 +1,11 @@
 {
   "name": "angular",
-  "status": "📐",
-  "stack": "Angular 20 + standalone components + signals",
-  "features": [],
+  "status": "✅",
+  "stack": "Angular 20 + standalone + signals + AETHER",
+  "features": ["error-envelope", "health", "aether-ds"],
+  "next_steps": [
+    "cd {{project_name}}",
+    "npm install && npm run dev   # http://localhost:4200 (proxy /api -> localhost:3000)"
+  ],
   "level": "template"
 }

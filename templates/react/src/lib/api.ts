@@ -25,7 +25,7 @@ export class ApiError extends Error {
 
   constructor(envelope: ApiErrorEnvelope) {
     super(envelope.error.message);
-    this.name = 'ApiError';
+    this.name = "ApiError";
     this.code = envelope.error.code;
     this.requestId = envelope.error.request_id;
     this.retryable = envelope.error.retryable;
@@ -33,20 +33,28 @@ export class ApiError extends Error {
   }
 }
 
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api';
+const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
 
 function isEnvelope(value: unknown): value is ApiErrorEnvelope {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== "object" || value === null) return false;
   const candidate = value as { error?: { code?: unknown; message?: unknown } };
-  return typeof candidate.error?.code === 'string' && typeof candidate.error.message === 'string';
+  return (
+    typeof candidate.error?.code === "string" &&
+    typeof candidate.error.message === "string"
+  );
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
     headers: {
-      accept: 'application/json',
-      ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+      accept: "application/json",
+      ...(init.body === undefined
+        ? {}
+        : { "content-type": "application/json" }),
       ...(init.headers ?? {}),
     },
   });
@@ -61,7 +69,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 }
 
 export interface HealthReport {
-  status: 'ok' | 'degraded' | 'down';
+  status: "ok" | "degraded" | "down";
   service: string;
   version: string;
   uptime_s: number;
@@ -69,5 +77,5 @@ export interface HealthReport {
 }
 
 export function fetchHealth(): Promise<HealthReport> {
-  return request<HealthReport>('/healthz');
+  return request<HealthReport>("/healthz");
 }

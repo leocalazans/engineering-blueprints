@@ -1,0 +1,31 @@
+{
+  "dependencies": {
+    "@blueprints/kernel": "0.1.0"
+  },
+  "description": "Harness de agente: loop com tool use, memória, guardrails, budget e cliente MCP. Provider fake/local por padrão (custo zero).",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./agent": "./src/agent.ts",
+    "./mcp": "./src/mcp.ts",
+    "./memory": "./src/memory.ts",
+    "./providers": "./src/providers.ts",
+    "./tenant": "./src/tenant.ts",
+    "./budget": "./src/budget.ts",
+    "./audit": "./src/audit.ts",
+    "./mcp-server": "./src/mcp-server.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "license": "MIT",
+  "name": "@blueprints/ai-harness",
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

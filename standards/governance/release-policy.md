@@ -17,11 +17,11 @@ Não há data fixa. Release acontece quando **uma fase do roadmap fecha com CI v
 
 Tags no repositório (`vX.Y.Z`). O número reflete o pacote de maior impacto:
 
-| Mudança | Tag |
-|---|---|
+| Mudança                             | Tag   |
+| ----------------------------------- | ----- |
 | quebra de contrato do kernel/ai-sdk | major |
-| novo módulo ou feature opt-in | minor |
-| correção | patch |
+| novo módulo ou feature opt-in       | minor |
+| correção                            | patch |
 
 ## Compatibilidade declarada
 
@@ -30,10 +30,10 @@ Templates não prometem compatibilidade de arquivo — prometem **comportamento*
 
 ## Suporte
 
-| Versão | Suporte |
-|---|---|
-| latest | completo |
-| previous minor | correções de segurança |
+| Versão           | Suporte                    |
+| ---------------- | -------------------------- |
+| latest           | completo                   |
+| previous minor   | correções de segurança     |
 | < previous minor | sem suporte (faça upgrade) |
 
 ## Rollback

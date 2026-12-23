@@ -18,8 +18,8 @@ pr:
       - main
 
 variables:
-  nodeVersion: '24.x'
-  terraformVersion: '1.9.8'
+  nodeVersion: "24.x"
+  terraformVersion: "1.9.8"
 
 jobs:
   - job: verify

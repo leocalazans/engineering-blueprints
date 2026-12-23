@@ -13,29 +13,30 @@ infra/
 
 Todo módulo de capacidade expõe, no mínimo:
 
-| Capacidade | Inputs obrigatórios | Outputs obrigatórios |
-|---|---|---|
-| `network` | `name`, `cidr`, `az_count` | `network_id`, `public_subnet_ids`, `private_subnet_ids` |
-| `database` | `name`, `network_id`, `subnet_ids`, `instance_class` | `endpoint`, `port`, `secret_ref` |
-| `object_storage` | `name` | `bucket`, `arn_or_id` |
-| `container_runtime` | `name`, `network_id`, `subnet_ids` | `cluster_id`, `endpoint` |
+| Capacidade          | Inputs obrigatórios                                  | Outputs obrigatórios                                    |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------- |
+| `network`           | `name`, `cidr`, `az_count`                           | `network_id`, `public_subnet_ids`, `private_subnet_ids` |
+| `database`          | `name`, `network_id`, `subnet_ids`, `instance_class` | `endpoint`, `port`, `secret_ref`                        |
+| `object_storage`    | `name`                                               | `bucket`, `arn_or_id`                                   |
+| `container_runtime` | `name`, `network_id`, `subnet_ids`                   | `cluster_id`, `endpoint`                                |
 
 Isso é o que permite escrever um stack AWS hoje e um GCP depois **sem reescrever a aplicação**.
 
 ## Status
 
-| Cloud | network | database | object_storage | container_runtime |
-|---|---|---|---|---|
-| AWS | 🚧 (`modules/aws/network`) | 💤 | 💤 | 💤 |
-| GCP | 💤 | 💤 | 💤 | 💤 |
-| Azure | 💤 | 💤 | 💤 | 💤 |
-| OCI | 💤 | 💤 | 💤 | 💤 |
-| Alibaba | 💤 | 💤 | 💤 | 💤 |
+| Cloud   | network                    | database | object_storage | container_runtime |
+| ------- | -------------------------- | -------- | -------------- | ----------------- |
+| AWS     | 🚧 (`modules/aws/network`) | 💤       | 💤             | 💤                |
+| GCP     | 💤                         | 💤       | 💤             | 💤                |
+| Azure   | 💤                         | 💤       | 💤             | 💤                |
+| OCI     | 💤                         | 💤       | 💤             | 💤                |
+| Alibaba | 💤                         | 💤       | 💤             | 💤                |
 
 💤 aqui significa: **o diretório nem existe** — só a interface de módulo acima está definida.
 O único código Terraform do repositório é `modules/aws/network` e o stack `stacks/aws/dev`
 que o compõe. Nenhum `apply` foi feito em conta real; a prova atual é `terraform fmt -check`
-+ `validate` no CI.
+
+- `validate` no CI.
 
 ## Regras
 

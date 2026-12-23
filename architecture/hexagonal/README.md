@@ -1,6 +1,10 @@
 # Hexagonal (Ports & Adapters)
 
-> **Status: 📐**
+> **Status: 📐 guia, com fatia executável** — não há app hexagonal próprio;
+> a organização `api/domain/infra` de cada módulo do
+> [modular monolith](../modular-monolith) é esta decisão aplicada dentro do
+> módulo (domínio sem infra, provado pelo teste de fronteiras). Adaptador
+> Postgres e borda completa seguem como guia abaixo.
 
 ## Problema
 
@@ -11,7 +15,7 @@ provider exige mexer no domínio.
 
 Domínio no centro, dependendo de **nada**. Duas famílias de adaptador:
 
-- **Driving (entrada)**: HTTP, CLI, fila, cron → chamam *use cases*.
+- **Driving (entrada)**: HTTP, CLI, fila, cron → chamam _use cases_.
 - **Driven (saída)**: banco, gateway de IA, e-mail, storage → implementam **portas** (interfaces).
 
 ```
@@ -28,12 +32,20 @@ Domínio no centro, dependendo de **nada**. Duas famílias de adaptador:
 ```ts
 // domain/ports/charge-gateway.ts  (porta — dentro do domínio)
 export interface ChargeGateway {
-  charge(input: { tenant_id: string; amount_cents: number }): Promise<{ id: string }>;
+  charge(input: {
+    tenant_id: string;
+    amount_cents: number;
+  }): Promise<{ id: string }>;
 }
 
 // domain/use-cases/create-order.ts
-export function createOrder(deps: { charges: ChargeGateway; repo: OrderRepository }) {
-  return async (input: CreateOrderInput) => { /* regra pura */ };
+export function createOrder(deps: {
+  charges: ChargeGateway;
+  repo: OrderRepository;
+}) {
+  return async (input: CreateOrderInput) => {
+    /* regra pura */
+  };
 }
 ```
 

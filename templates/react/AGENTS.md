@@ -32,14 +32,14 @@ npm run dev
 
 ## Mapa
 
-| Caminho | Responsabilidade |
-|---|---|
-| `index.html` | atributos `data-aether-*` (linguagem/tema/densidade) |
-| `src/main.tsx` | bootstrap + imports do `aether-ds` (css, components.css, registro) |
-| `src/lib/api.ts` | HTTP, envelope de erro, health |
-| `src/App.tsx` | composição |
+| Caminho                                   | Responsabilidade                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| `index.html`                              | atributos `data-aether-*` (linguagem/tema/densidade)                   |
+| `src/main.tsx`                            | bootstrap + imports do `aether-ds` (css, components.css, registro)     |
+| `src/lib/api.ts`                          | HTTP, envelope de erro, health                                         |
+| `src/App.tsx`                             | composição                                                             |
 | `src/aether.d.ts` + `src/aether-jsx.d.ts` | tipos dos imports e JSX dos `aet-*` usados (o pacote não traz `.d.ts`) |
-| `src/styles.css` | só layout, com tokens `--aet-*` |
+| `src/styles.css`                          | só layout, com tokens `--aet-*`                                        |
 
 ## Proibido
 

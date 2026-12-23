@@ -17,6 +17,9 @@ const res = await ai.chat({
 });
 console.log(messageText(res.message), res.usage.cost_usd);
 
+const emb = await ai.embeddings({ model: 'auto', input: ['texto um', 'texto dois'] });
+console.log(emb.data[0]?.embedding.length, emb.usage.cost_usd);
+
 for await (const event of ai.chatStream({ model: 'auto', messages: [...] })) {
   if (event.type === 'delta') process.stdout.write(event.text);
   if (event.type === 'usage') recordCost(event.usage);
@@ -32,26 +35,27 @@ o motor de IA nunca pergunta de onde veio a mensagem. Ver
 
 ```ts
 interface CanonicalMessage {
-  role: 'system' | 'user' | 'assistant' | 'tool';
-  content: readonly ContentPart[];   // text | image | audio | file | tool_call | tool_result
-  channel?: Channel;                 // rastreio, não regra de negócio
-  channel_user_id?: string;          // PII: nunca logar cru
+  role: "system" | "user" | "assistant" | "tool";
+  content: readonly ContentPart[]; // text | image | audio | file | tool_call | tool_result
+  channel?: Channel; // rastreio, não regra de negócio
+  channel_user_id?: string; // PII: nunca logar cru
 }
 ```
 
 ## Garantias testadas
 
-| Garantia | Teste |
-|---|---|
-| erro do gateway mantém `code` e `retryable` do kernel | `client.test.ts` |
-| 5xx sem envelope vira `upstream_error` | `client.test.ts` |
-| streaming preserva ordem `delta → usage → done` | `client.test.ts` |
-| frame SSE inválido vira evento `error`, não exceção | `client.test.ts` |
-| `authorization` enviado é a chave da app | `client.test.ts` |
-| envelope com `code` fora do kernel vira `upstream_error` | `client.test.ts` |
-| erro preserva `request_id` do envelope e `Retry-After` | `client.test.ts` |
-| 200 com corpo fora do contrato vira `upstream_error` | `client.test.ts` |
-| falha de rede no stream vira `upstream_error` igual ao `chat` | `client.test.ts` |
+| Garantia                                                        | Teste            |
+| --------------------------------------------------------------- | ---------------- |
+| erro do gateway mantém `code` e `retryable` do kernel           | `client.test.ts` |
+| 5xx sem envelope vira `upstream_error`                          | `client.test.ts` |
+| streaming preserva ordem `delta → usage → done`                 | `client.test.ts` |
+| frame SSE inválido vira evento `error`, não exceção             | `client.test.ts` |
+| `authorization` enviado é a chave da app                        | `client.test.ts` |
+| embeddings tipados; 200 fora do contrato vira `upstream_error`  | `client.test.ts` |
+| envelope com `code` fora do kernel vira `upstream_error`        | `client.test.ts` |
+| erro preserva `request_id` do envelope e `Retry-After`          | `client.test.ts` |
+| 200 com corpo fora do contrato vira `upstream_error`            | `client.test.ts` |
+| falha de rede no stream vira `upstream_error` igual ao `chat`   | `client.test.ts` |
 | SSE com CRLF e frame final sem linha em branco não perde evento | `client.test.ts` |
 
 ## O que este pacote **não** faz

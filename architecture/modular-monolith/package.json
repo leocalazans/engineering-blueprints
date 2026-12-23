@@ -1,0 +1,25 @@
+{
+  "dependencies": {
+    "@blueprints/kernel": "0.1.0"
+  },
+  "description": "Exemplo executável de modular monolith: módulos catalog/orders/billing com fronteira testada, evento interno com outbox em memória, tenant isolation e HTTP com envelope do kernel. Persistência em memória (declarado).",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "license": "MIT",
+  "name": "@blueprints/example-modular-monolith",
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "start": "node src/server.ts",
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

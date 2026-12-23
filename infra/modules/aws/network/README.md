@@ -2,12 +2,12 @@
 
 VPC com sub-redes públicas/privadas em ≥ 2 AZs, NAT, endpoint S3 e flow logs.
 
-| | |
-|---|---|
-| **Cloud** | AWS |
-| **Status** | 🚧 código Terraform completo do módulo; validado com `terraform fmt -check` + `validate` no CI (sem `apply` em conta real, sem teste de integração) |
-| **Terraform** | >= 1.6 · provider aws ~> 5.60 |
-| **Custo** | ~US$ 32/mês com 1 NAT (sa-east-1) — NAT é o item caro; `single_nat_gateway=false` dobra |
+|               |                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cloud**     | AWS                                                                                                                                                 |
+| **Status**    | 🚧 código Terraform completo do módulo; validado com `terraform fmt -check` + `validate` no CI (sem `apply` em conta real, sem teste de integração) |
+| **Terraform** | >= 1.6 · provider aws ~> 5.60                                                                                                                       |
+| **Custo**     | ~US$ 32/mês com 1 NAT (sa-east-1) — NAT é o item caro; `single_nat_gateway=false` dobra                                                             |
 
 ## Uso
 
@@ -26,16 +26,16 @@ module "network" {
 
 ## Inputs
 
-| Nome | Tipo | Default | Descrição |
-|---|---|---|---|
-| `name` | string | — | prefixo `<projeto>-<ambiente>` |
-| `cidr` | string | `10.0.0.0/16` | CIDR da VPC |
-| `az_count` | number | `2` | 2–4 AZs |
-| `subnet_newbits` | number | `8` | bits extras ao dividir o CIDR |
-| `single_nat_gateway` | bool | `true` | `false` em produção |
-| `enable_flow_logs` | bool | `true` | flow logs no CloudWatch |
-| `flow_log_retention_days` | number | `14` | retenção |
-| `tags` | map(string) | `{}` | tags |
+| Nome                      | Tipo        | Default       | Descrição                      |
+| ------------------------- | ----------- | ------------- | ------------------------------ |
+| `name`                    | string      | —             | prefixo `<projeto>-<ambiente>` |
+| `cidr`                    | string      | `10.0.0.0/16` | CIDR da VPC                    |
+| `az_count`                | number      | `2`           | 2–4 AZs                        |
+| `subnet_newbits`          | number      | `8`           | bits extras ao dividir o CIDR  |
+| `single_nat_gateway`      | bool        | `true`        | `false` em produção            |
+| `enable_flow_logs`        | bool        | `true`        | flow logs no CloudWatch        |
+| `flow_log_retention_days` | number      | `14`          | retenção                       |
+| `tags`                    | map(string) | `{}`          | tags                           |
 
 ## Outputs
 

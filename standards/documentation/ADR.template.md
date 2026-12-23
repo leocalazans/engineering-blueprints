@@ -23,9 +23,9 @@ Uma frase clara: "Vamos usar X para Y, porque Z."
 ## Alternativas consideradas
 
 | Alternativa | Prós | Contras | Por que não |
-|---|---|---|---|
-| A | | | |
-| B | | | |
+| ----------- | ---- | ------- | ----------- |
+| A           |      |         |             |
+| B           |      |         |             |
 
 ## Consequências
 

@@ -14,7 +14,7 @@ import type {
   StreamEvent,
   ToolDefinition,
   Usage,
-} from '@blueprints/ai-sdk/types';
+} from "@blueprints/ai-sdk/types";
 
 export interface ProviderRequest {
   readonly model: string;
@@ -24,9 +24,32 @@ export interface ProviderRequest {
   readonly tools?: readonly ToolDefinition[];
   readonly response_format?: ResponseFormat;
   readonly signal?: AbortSignal;
+  /**
+   * BYOK por tenant: chave do provider trazida pelo cliente final (configurada na
+   * chave de app, nunca enviada pelo cliente HTTP). Segredo: nunca logar nem ecoar
+   * em erro. Ausente = chave do operador do gateway.
+   */
+  readonly api_key?: string;
 }
 
-export type FinishReason = 'stop' | 'length' | 'tool_calls' | 'content_filter';
+export interface ProviderEmbeddingRequest {
+  readonly model: string;
+  readonly input: readonly string[];
+  readonly dimensions?: number;
+  readonly signal?: AbortSignal;
+  /** BYOK por tenant — mesmo contrato de `ProviderRequest.api_key`. */
+  readonly api_key?: string;
+}
+
+export interface ProviderEmbeddingResult {
+  readonly model: string;
+  /** Um vetor por input, na mesma ordem. */
+  readonly embeddings: readonly (readonly number[])[];
+  readonly usage: Usage;
+  readonly latency_ms: number;
+}
+
+export type FinishReason = "stop" | "length" | "tool_calls" | "content_filter";
 
 export interface ProviderChatResult {
   readonly model: string;
@@ -42,4 +65,6 @@ export interface ProviderAdapter {
   /** Erros devem ser `AppError` do kernel para o fallback decidir sem heurística. */
   chat(request: ProviderRequest): Promise<ProviderChatResult>;
   stream(request: ProviderRequest): AsyncIterable<StreamEvent>;
+  /** Opcional: provider só de chat não implementa; o gateway pula quem não tem. */
+  embed?(request: ProviderEmbeddingRequest): Promise<ProviderEmbeddingResult>;
 }

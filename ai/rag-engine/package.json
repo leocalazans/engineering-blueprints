@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "@blueprints/kernel": "0.1.0"
+  },
+  "description": "RAG mínimo real: chunking, embeddings (hash local determinístico ou provider OpenAI-compatible), busca vetorial+híbrida em memória com isolamento por tenant e citações.",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "license": "MIT",
+  "name": "@blueprints/ai-rag-engine",
+  "scripts": {
+    "demo": "node src/demo.ts",
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

@@ -1,0 +1,27 @@
+{
+  "name": "{{project_name}}",
+  "private": true,
+  "version": "0.0.0",
+  "description": "{{project_title}} — gerado de engineering-blueprints/templates/angular",
+  "scripts": {
+    "dev": "ng serve",
+    "build": "ng build",
+    "typecheck": "ngc --noEmit -p tsconfig.app.json"
+  },
+  "dependencies": {
+    "@angular/common": "^20.0.0",
+    "@angular/compiler": "^20.0.0",
+    "@angular/core": "^20.0.0",
+    "@angular/platform-browser": "^20.0.0",
+    "aether-ds": "^1.4.0",
+    "rxjs": "^7.8.0",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.15.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^20.0.0",
+    "@angular/cli": "^20.0.0",
+    "@angular/compiler-cli": "^20.0.0",
+    "typescript": "~5.8.3"
+  }
+}

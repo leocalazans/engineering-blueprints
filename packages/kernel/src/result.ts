@@ -35,11 +35,17 @@ export function isErr<T, E>(result: Result<T, E>): result is Err<E> {
   return !result.ok;
 }
 
-export function mapResult<T, U, E>(result: Result<T, E>, fn: (value: T) => U): Result<U, E> {
+export function mapResult<T, U, E>(
+  result: Result<T, E>,
+  fn: (value: T) => U,
+): Result<U, E> {
   return result.ok ? ok(fn(result.value)) : result;
 }
 
-export function mapError<T, E, F>(result: Result<T, E>, fn: (error: E) => F): Result<T, F> {
+export function mapError<T, E, F>(
+  result: Result<T, E>,
+  fn: (error: E) => F,
+): Result<T, F> {
   return result.ok ? result : err(fn(result.error));
 }
 
@@ -62,7 +68,9 @@ export function tryCatch<T>(fn: () => T): Result<T, unknown> {
 }
 
 /** Executa uma promise capturando qualquer rejeição. */
-export async function tryCatchAsync<T>(fn: () => Promise<T>): Promise<Result<T, unknown>> {
+export async function tryCatchAsync<T>(
+  fn: () => Promise<T>,
+): Promise<Result<T, unknown>> {
   try {
     return ok(await fn());
   } catch (error) {

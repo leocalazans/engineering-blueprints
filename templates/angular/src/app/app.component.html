@@ -1,0 +1,67 @@
+<main class="shell">
+  <header>
+    <p class="eyebrow">{{ project_title }}</p>
+    <h1>Blueprint Angular</h1>
+    <p class="lede">
+      Angular 20 standalone + signals, com a interface no AETHER
+      (<code>aether-ds</code>). Erro no envelope do kernel, health check e
+      <code>HttpClient</code> atrás de serviço + interceptor.
+    </p>
+  </header>
+
+  <aet-card elevated>
+    <h2 slot="header">Status da API</h2>
+
+    <div aria-live="polite">
+      @if (state().kind === "loading") {
+        <p class="status-row">
+          <aet-spinner
+            label="Consultando o health check da API"
+            size="sm"
+          ></aet-spinner>
+          Consultando <code>/healthz</code>…
+        </p>
+      } @else if (report(); as report) {
+        <p class="status-row">
+          <aet-badge [attr.variant]="badgeVariant(report.status)" dot>{{
+            report.status
+          }}</aet-badge>
+          {{ report.service }} v{{ report.version }} · uptime
+          {{ report.uptime_s }}s
+        </p>
+        <ul class="checks">
+          @for (check of report.checks; track check.name) {
+            <li>
+              <code>{{ check.name }}</code> — {{ check.status }} ({{
+                check.duration_ms
+              }}ms)
+            </li>
+          }
+        </ul>
+      } @else if (failure(); as failure) {
+        <aet-alert variant="danger" title="API indisponível">
+          <p>{{ failure.message }}</p>
+          <p class="muted">
+            <code>{{ failure.code }}</code> · request
+            <code>{{ failure.requestId }}</code>
+          </p>
+        </aet-alert>
+      }
+    </div>
+
+    <div slot="footer">
+      <aet-button
+        variant="secondary"
+        [attr.loading]="state().kind === 'loading' ? '' : null"
+        (click)="load()"
+      >
+        Consultar de novo
+      </aet-button>
+    </div>
+  </aet-card>
+
+  <footer class="muted">
+    Nenhum componente injeta <code>HttpClient</code> direto. Tudo passa por
+    <code>src/app/core/api.ts</code>.
+  </footer>
+</main>

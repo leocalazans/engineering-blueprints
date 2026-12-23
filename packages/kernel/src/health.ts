@@ -8,12 +8,12 @@
  */
 
 export const HEALTH_PATHS = {
-  liveness: '/healthz',
-  readiness: '/readyz',
+  liveness: "/healthz",
+  readiness: "/readyz",
 } as const;
 
-export type CheckStatus = 'up' | 'down' | 'degraded';
-export type OverallStatus = 'ok' | 'degraded' | 'down';
+export type CheckStatus = "up" | "down" | "degraded";
+export type OverallStatus = "ok" | "degraded" | "down";
 
 export interface CheckResult {
   readonly name: string;
@@ -58,9 +58,9 @@ export interface HealthOptions {
 
 function describeError(error: unknown): string {
   if (error instanceof Error) {
-    return error.name === 'AbortError' ? 'timeout' : error.message;
+    return error.name === "AbortError" ? "timeout" : error.message;
   }
-  return typeof error === 'string' ? error : 'erro desconhecido';
+  return typeof error === "string" ? error : "erro desconhecido";
 }
 
 async function runOne(check: Check, timeoutMs: number): Promise<CheckResult> {
@@ -74,7 +74,7 @@ async function runOne(check: Check, timeoutMs: number): Promise<CheckResult> {
       check.run(controller.signal),
       new Promise<never>((_, reject) => {
         controller.signal.addEventListener(
-          'abort',
+          "abort",
           () => reject(new Error(`timeout após ${timeoutMs}ms`)),
           { once: true },
         );
@@ -82,13 +82,13 @@ async function runOne(check: Check, timeoutMs: number): Promise<CheckResult> {
     ]);
     return {
       name: check.name,
-      status: outcome === 'degraded' || outcome === 'down' ? outcome : 'up',
+      status: outcome === "degraded" || outcome === "down" ? outcome : "up",
       duration_ms: Math.round(performance.now() - started),
     };
   } catch (error) {
     return {
       name: check.name,
-      status: 'down',
+      status: "down",
       duration_ms: Math.round(performance.now() - started),
       error: describeError(error),
     };
@@ -110,26 +110,30 @@ export async function runChecks(
  *
  * Agregação: qualquer critical `down` → `down`; qualquer `down`/`degraded` não-crítico → `degraded`.
  */
-export async function healthReport(options: HealthOptions): Promise<HealthReport> {
+export async function healthReport(
+  options: HealthOptions,
+): Promise<HealthReport> {
   const checks = options.checks ?? [];
   const results = await runChecks(checks, {
-    ...(options.timeout_ms === undefined ? {} : { timeout_ms: options.timeout_ms }),
+    ...(options.timeout_ms === undefined
+      ? {}
+      : { timeout_ms: options.timeout_ms }),
   });
   const now = options.now ?? (() => new Date());
   const startedAt = options.started_at ?? performance.now();
 
-  let status: OverallStatus = 'ok';
+  let status: OverallStatus = "ok";
   for (let i = 0; i < results.length; i += 1) {
     const result = results[i];
     const check = checks[i];
     if (result === undefined) continue;
-    if (result.status === 'up') continue;
+    if (result.status === "up") continue;
     const isCritical = check?.critical ?? true;
-    if (isCritical && result.status === 'down') {
-      status = 'down';
+    if (isCritical && result.status === "down") {
+      status = "down";
       break;
     }
-    if (status === 'ok') status = 'degraded';
+    if (status === "ok") status = "degraded";
   }
 
   return {
@@ -143,11 +147,14 @@ export async function healthReport(options: HealthOptions): Promise<HealthReport
 }
 
 /** Corpo do `/healthz`: barato, sem I/O, nunca falha se o processo respondeu. */
-export function liveness(service: string, version: string): { status: 'ok'; service: string; version: string } {
-  return { status: 'ok', service, version };
+export function liveness(
+  service: string,
+  version: string,
+): { status: "ok"; service: string; version: string } {
+  return { status: "ok", service, version };
 }
 
 /** Status HTTP recomendado para o relatório. */
 export function httpStatusForReport(report: HealthReport): 200 | 503 {
-  return report.status === 'down' ? 503 : 200;
+  return report.status === "down" ? 503 : 200;
 }

@@ -1,7 +1,7 @@
 {
   "name": "svelte",
-  "status": "📐",
-  "stack": "SvelteKit 2 + TypeScript + Vite",
-  "features": [],
+  "status": "✅",
+  "stack": "SvelteKit 2 + Svelte 5 + Vite 6 + TS 5.8 + AETHER",
+  "features": ["error-envelope", "health", "env", "aether-ds"],
   "level": "template"
 }

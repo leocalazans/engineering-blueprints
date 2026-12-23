@@ -9,30 +9,34 @@
 
 export type FieldSpec =
   | {
-      readonly type: 'string';
+      readonly type: "string";
       readonly default?: string;
       readonly pattern?: RegExp;
       readonly min_length?: number;
       readonly secret?: boolean;
     }
   | {
-      readonly type: 'url';
+      readonly type: "url";
       readonly default?: string;
       /** Whitelist de protocolos, ex.: `['https:']`. Ausente = qualquer protocolo absoluto. */
       readonly protocols?: readonly string[];
       readonly secret?: boolean;
     }
   | {
-      readonly type: 'number';
+      readonly type: "number";
       readonly default?: number;
       readonly min?: number;
       readonly max?: number;
       readonly integer?: boolean;
       readonly secret?: boolean;
     }
-  | { readonly type: 'boolean'; readonly default?: boolean; readonly secret?: boolean }
   | {
-      readonly type: 'enum';
+      readonly type: "boolean";
+      readonly default?: boolean;
+      readonly secret?: boolean;
+    }
+  | {
+      readonly type: "enum";
       readonly values: readonly string[];
       readonly default?: string;
       readonly secret?: boolean;
@@ -40,15 +44,20 @@ export type FieldSpec =
 
 export type EnvShape = Readonly<Record<string, FieldSpec>>;
 
-type ValueOf<S extends FieldSpec> = S extends { type: 'enum'; values: readonly (infer V)[] }
+type ValueOf<S extends FieldSpec> = S extends {
+  type: "enum";
+  values: readonly (infer V)[];
+}
   ? V
-  : S extends { type: 'number' }
+  : S extends { type: "number" }
     ? number
-    : S extends { type: 'boolean' }
+    : S extends { type: "boolean" }
       ? boolean
       : string;
 
-export type EnvValues<T extends EnvShape> = { -readonly [K in keyof T]: ValueOf<T[K]> };
+export type EnvValues<T extends EnvShape> = {
+  -readonly [K in keyof T]: ValueOf<T[K]>;
+};
 
 export interface EnvIssue {
   readonly key: string;
@@ -59,24 +68,30 @@ export class EnvError extends Error {
   readonly issues: readonly EnvIssue[];
 
   constructor(issues: readonly EnvIssue[]) {
-    super(`Configuração inválida: ${issues.map((i) => `${i.key} (${i.issue})`).join('; ')}`);
-    this.name = 'EnvError';
+    super(
+      `Configuração inválida: ${issues.map((i) => `${i.key} (${i.issue})`).join("; ")}`,
+    );
+    this.name = "EnvError";
     this.issues = issues;
   }
 }
 
-const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
-const FALSE_VALUES = new Set(['0', 'false', 'no', 'off']);
+const TRUE_VALUES = new Set(["1", "true", "yes", "on"]);
+const FALSE_VALUES = new Set(["0", "false", "no", "off"]);
 
-function parseField(key: string, spec: FieldSpec, raw: string | undefined): string | number | boolean {
-  const missing = raw === undefined || raw.trim() === '';
+function parseField(
+  key: string,
+  spec: FieldSpec,
+  raw: string | undefined,
+): string | number | boolean {
+  const missing = raw === undefined || raw.trim() === "";
   if (missing) {
-    if (spec.default === undefined) return fail(key, 'ausente');
+    if (spec.default === undefined) return fail(key, "ausente");
     // Default passa pela mesma validação do valor vindo do ambiente: um default
     // fora do enum/intervalo/pattern é erro de boot, não surpresa em produção.
     // String vazia é default legítimo ("opcional desligado"), mas ainda respeita
     // min_length/pattern/enum/url abaixo via parseField com valor presente.
-    if (typeof spec.default === 'string' && spec.default.trim() === '') {
+    if (typeof spec.default === "string" && spec.default.trim() === "") {
       return parsePresent(key, spec, spec.default);
     }
     return parseField(key, spec, String(spec.default));
@@ -84,51 +99,68 @@ function parseField(key: string, spec: FieldSpec, raw: string | undefined): stri
   return parsePresent(key, spec, raw.trim());
 }
 
-function parsePresent(key: string, spec: FieldSpec, value: string): string | number | boolean {
-
+function parsePresent(
+  key: string,
+  spec: FieldSpec,
+  value: string,
+): string | number | boolean {
   switch (spec.type) {
-    case 'string': {
+    case "string": {
       if (spec.min_length !== undefined && value.length < spec.min_length) {
         return fail(key, `menor que ${spec.min_length} caracteres`);
       }
       // RegExp com flag g/y guarda lastIndex entre chamadas: clona sem estado.
       if (
         spec.pattern !== undefined &&
-        !new RegExp(spec.pattern.source, spec.pattern.flags.replace(/[gy]/g, '')).test(value)
+        !new RegExp(
+          spec.pattern.source,
+          spec.pattern.flags.replace(/[gy]/g, ""),
+        ).test(value)
       ) {
         return fail(key, `não corresponde a ${String(spec.pattern)}`);
       }
       return value;
     }
-    case 'url': {
+    case "url": {
       let parsed: URL;
       try {
         parsed = new URL(value);
       } catch {
-        return fail(key, 'não é uma URL válida');
+        return fail(key, "não é uma URL válida");
       }
-      if (spec.protocols !== undefined && !spec.protocols.includes(parsed.protocol)) {
-        return fail(key, `protocolo deve ser ${spec.protocols.join('/')}`);
+      if (
+        spec.protocols !== undefined &&
+        !spec.protocols.includes(parsed.protocol)
+      ) {
+        return fail(key, `protocolo deve ser ${spec.protocols.join("/")}`);
       }
       return value;
     }
-    case 'number': {
+    case "number": {
       const parsed = Number(value);
-      if (!Number.isFinite(parsed)) return fail(key, 'não é um número');
-      if (spec.integer === true && !Number.isInteger(parsed)) return fail(key, 'deve ser inteiro');
-      if (spec.min !== undefined && parsed < spec.min) return fail(key, `menor que ${spec.min}`);
-      if (spec.max !== undefined && parsed > spec.max) return fail(key, `maior que ${spec.max}`);
+      if (!Number.isFinite(parsed)) return fail(key, "não é um número");
+      if (spec.integer === true && !Number.isInteger(parsed))
+        return fail(key, "deve ser inteiro");
+      if (spec.min !== undefined && parsed < spec.min)
+        return fail(key, `menor que ${spec.min}`);
+      if (spec.max !== undefined && parsed > spec.max)
+        return fail(key, `maior que ${spec.max}`);
       return parsed;
     }
-    case 'boolean': {
+    case "boolean": {
       const lowered = value.toLowerCase();
       if (TRUE_VALUES.has(lowered)) return true;
       if (FALSE_VALUES.has(lowered)) return false;
-      return fail(key, spec.secret === true ? 'booleano inválido' : `booleano inválido ("${value}")`);
+      return fail(
+        key,
+        spec.secret === true
+          ? "booleano inválido"
+          : `booleano inválido ("${value}")`,
+      );
     }
-    case 'enum': {
+    case "enum": {
       if (!spec.values.includes(value)) {
-        return fail(key, `deve ser um de: ${spec.values.join(', ')}`);
+        return fail(key, `deve ser um de: ${spec.values.join(", ")}`);
       }
       return value;
     }
@@ -167,7 +199,7 @@ export function defineEnv<T extends EnvShape>(
       if (error instanceof InvalidField) {
         issues.push({
           key,
-          issue: error.message.replace(`${key}: `, ''),
+          issue: error.message.replace(`${key}: `, ""),
         });
       } else {
         throw error;

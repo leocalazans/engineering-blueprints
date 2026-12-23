@@ -33,19 +33,21 @@ Consequências diretas:
 
 ## Alternativas consideradas
 
-| Alternativa | Prós | Contras | Por que não |
-|---|---|---|---|
-| Um endpoint por canal | simples isoladamente | N regras duplicadas, N testes de negócio | a regra diverge entre canais |
-| Usar o formato do provider como interno | zero tradução no caminho principal | troca de provider quebra tudo | lock-in no nível mais profundo |
-| Formato por família (texto vs voz) | menos abstração | duas pilhas de regra | o ganho é pequeno; o custo de divergência é grande |
+| Alternativa                             | Prós                               | Contras                                  | Por que não                                        |
+| --------------------------------------- | ---------------------------------- | ---------------------------------------- | -------------------------------------------------- |
+| Um endpoint por canal                   | simples isoladamente               | N regras duplicadas, N testes de negócio | a regra diverge entre canais                       |
+| Usar o formato do provider como interno | zero tradução no caminho principal | troca de provider quebra tudo            | lock-in no nível mais profundo                     |
+| Formato por família (texto vs voz)      | menos abstração                    | duas pilhas de regra                     | o ganho é pequeno; o custo de divergência é grande |
 
 ## Consequências
 
 **Positivas**
+
 - Um teste de regra de negócio cobre todos os canais.
 - Adicionar canal novo não toca no motor de IA.
 
 **Negativas / custo aceito**
+
 - Perde-se alguma expressividade nativa (ex.: botões interativos do WhatsApp) — resolvida por
   um `TextPart` com `meta` do canal, fora do caminho de decisão.
 - Tradução adiciona um passo de validação; obrigatório mesmo assim.

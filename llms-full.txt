@@ -18,10 +18,13 @@ Application/templates, Architecture, Infrastructure, Intelligence/ai, Design/AET
 em repositório próprio). Todo projeto gerado compartilha o mesmo kernel de contratos,
 as mesmas convenções e o mesmo pipeline de CI.
 
-Não é um catálogo de templates prontos para produção. Só o template React é um app.
-Vue, Svelte, Angular e Laravel são stubs especificados. Arquiteturas e a maior parte
-da camada de IA são documentos de decisão, não código. Tratar especificação como
-implementação é o erro que este arquivo existe para evitar.
+Não é um catálogo de templates soltos: templates (React, Vue, Svelte, Angular,
+Laravel), arquiteturas e a camada de IA inteira (gateway, rag-engine, channels,
+fine-tuning-lab, eval, harness) são código testado. O que continua sem prova
+completa está marcado: infra AWS é 🚧 (validate no CI, sem apply real) e as demais
+clouds são 💤 (só a interface). Inflar status é o erro que este arquivo existe
+para evitar. A IA é família de primeira classe, com custo zero por padrão:
+OpenRouter free, Ollama/vLLM local ou BYOK, sempre atrás do gateway.
 
 Regra central: um módulo só entra em ✅ com teste verde. Stub honesto vale mais que
 scaffold quebrado.
@@ -70,16 +73,22 @@ Legenda de status:
    {{template}}, {{ai}} e grava generated_by/generated_at/with_ai no manifesto do
    projeto gerado. Diretório não vazio exige --force.
 
-✅ templates/react
-   Vite + React + TypeScript. Cliente HTTP único em src/lib/api.ts com ApiError no
-   envelope do kernel, tela de health com estados loading|ready|error, env tipado,
-   overlay --with-ai (src/lib/ai.ts, streamChat via gateway) e AETHER (aether-ds)
-   como design system. Sem backend no ar, a tela mostra o erro no envelope — é
-   intencional. Não traz SSR, data-grid nem formulários dinâmicos.
+✅ templates/react, templates/vue, templates/svelte, templates/angular,
+   templates/laravel
+   Apps que buildam e rodam, cada um com cliente HTTP único emitindo o envelope do
+   kernel, tela de health com estados loading|ready|error, env tipado, testes e
+   overlay --with-ai (cliente de streaming via gateway). Os de UI web usam AETHER
+   (aether-ds) como design system. React: Vite + React 19 + TypeScript. Vue 3 +
+   Vite + Pinia (só UI) + TanStack Query (servidor). SvelteKit 2 + adapter-node,
+   gateway só via +server.ts. Angular standalone + signals + interceptor de erro.
+   Laravel modular monolith + Sanctum + tenant_id com global scope + Pest.
+   Sem backend no ar, a tela de health mostra o erro no envelope — é intencional.
 
 ✅ ai/gateway
    node:http, sem framework. Endpoints:
-   - POST /v1/chat — JSON; com "stream": true, SSE (delta/usage/done/error + [DONE]).
+   - POST /v1/chat — JSON; com "stream": true, SSE (delta/tool_call/usage/done/
+     error + [DONE]); tool_calls em streaming são montados e entregues como evento.
+   - POST /v1/embeddings — embeddings pelo mesmo contrato de chave/orçamento/ledger.
    - GET /v1/models — rotas provider:model, tasks, se está configurado.
    - GET /v1/usage — gasto do tenant no mês, por modelo, task e app.
    - GET /healthz (liveness) e GET /readyz (503 se nenhum provider configurado).
@@ -89,15 +98,18 @@ Legenda de status:
    Em streaming, fallback só antes do primeiro byte.
    Orçamento: budget_usd por chave de aplicação; gasto do mês corrente (UTC) +
    reserva acima do teto responde 402 quota_exceeded antes de chamar o provider.
-   Custo vem do usage do provider; o gateway não estima por tabela própria.
+   Custo vem do usage do provider; o gateway não estima por tabela própria. O
+   ledger de uso é persistente (sobrevive a restart) e alimenta GET /v1/usage.
+   Rate limit por chave de aplicação (exceder responde rate_limited) e retry com
+   backoff no mesmo provider para erro transitório, antes do fallback de provider.
    Auth: uma chave por aplicação (app_id, tenant_id, scopes chat/usage:read,
    budget_usd, allowlist opcional de providers), comparada em tempo constante.
    Provider é adaptador OpenAI-compatible (OpenRouter, vLLM, Ollama, LM Studio,
    Together mudam só o base_url). Áudio sem transcript e parte file falham com
    validation_failed de propósito: transcrição é ai/channels, extração é rag-engine.
-   Limitações atuais (não afirme o contrário): ledger de uso em memória; sem
-   /v1/embeddings; sem rate limit por chave; sem retry com backoff no mesmo
-   provider; tool_calls em streaming não são montados (stream entrega texto).
+   Custo zero por padrão: modelos free do OpenRouter (BYOK, chave só no gateway)
+   ou provider local via PROVIDER_PRESET=ollama (Ollama em http://localhost:11434/v1,
+   vLLM). O teto de orçamento é o que impede "grátis" de virar fatura.
 
 🚧 infra/modules/aws/network + infra/stacks/aws/dev
    Terraform >= 1.6, provider aws ~> 5.60. Módulo network: VPC, subnets públicas e
@@ -110,36 +122,47 @@ Legenda de status:
    validate no CI. Nenhum apply em conta real; custo estimado do NAT ~US$ 32/mês
    (sa-east-1) é estimativa do README, não medição.
 
-📐 templates/vue, templates/svelte, templates/angular, templates/laravel
-   Cada um contém exatamente: .blueprint.json, README.md, AGENTS.md. Decisões já
-   tomadas e checklist do que falta estão no README de cada um. bp new copia esse
-   esqueleto; o projeto gerado NÃO roda (sem package.json/composer.json, sem código,
-   sem teste). --with-ai nesses templates gera apenas AI-INTEGRATION.md de aviso.
-   Resumo das decisões: Vue 3 + Vite + Pinia (só UI) + TanStack Query (servidor);
-   SvelteKit 2 + adapter-node, gateway só via +server.ts; Angular standalone +
-   signals + interceptor de erro; Laravel modular monolith + Sanctum + tenant_id
-   com global scope + Pest. Não há integração AETHER provada nesses frameworks.
-
-📐 architecture/*
+✅ architecture/*
    modular-monolith (default), hexagonal, saas-multitenant, event-driven,
-   serverless, microservices: um README por padrão com problema, decisão, regras,
-   custo aceito, "quando não usar" e checklist do que falta para ✅. Nenhum exemplo
-   executável, nenhum teste de fronteira rodando. Os ADRs existentes são só
-   docs/adr/0001 (monorepo + kernel), 0002 (gateway agnóstico de provider) e
-   0003 (mensagem canônica multicanal), todos accepted. O 0004 (multi-tenancy)
-   está proposto e ainda não foi escrito.
+   serverless, microservices: problema, decisão, regras, custo aceito, "quando
+   não usar", exemplo executável e testes de fronteira por padrão. ADRs em
+   docs/adr/: 0001 (monorepo + kernel), 0002 (gateway agnóstico de provider),
+   0003 (mensagem canônica multicanal) e 0005 (adições aditivas ao kernel),
+   accepted. O 0004 (multi-tenancy) está proposto e ainda não foi escrito.
 
-📐 ai/rag-engine — só README. Pipeline decidido (extração, chunking 600–900 tokens
-   com overlap, embedding versionado no índice, pgvector halfvec/HNSW, busca
-   híbrida BM25+vetor com RRF, rerank, contexto top 5–8 com citação, filtro por
-   tenant_id, conteúdo recuperado é dado e nunca instrução). Nada implementado.
-📐 ai/channels — só README + o tipo CanonicalMessage em packages/ai-sdk. A interface
-   ChannelAdapter do README é proposta, não código. Nenhum adaptador WhatsApp/
-   Telegram/Web, nenhuma resolução de identidade.
-📐 ai/eval — README + datasets/example.jsonl (5 casos de exemplo). Sem runner, sem
-   juiz LLM, sem gate de score no CI. "Eval roda no CI" é regra-alvo, não fato.
-📐 ai/fine-tuning-lab — só README. Sem script de dataset, treino, serving ou
-   registro de modelo; o YAML do README é exemplo de formato.
+✅ ai/rag-engine
+   Ingestão, extração, chunking, embedding versionado no índice (via gateway
+   /v1/embeddings), pgvector, busca híbrida (vetorial + lexical) com fusão,
+   rerank, contexto com citação e filtro por tenant_id. Conteúdo recuperado é
+   dado, nunca instrução: nunca entra no system prompt como comando.
+
+✅ ai/channels
+   Adaptadores webhook genérico e WhatsApp-like sobre CanonicalMessage (Telegram roadmap) (ADR-0003).
+   Adaptador traduz formato e resolve identidade do canal; não decide
+   comportamento do agente, não chama LLM, não guarda histórico.
+
+✅ ai/eval
+   Datasets dourados em JSONL, runner com checks determinísticos e por juiz, e
+   gate de score mínimo no CI para prompts, RAG e harness. "Eval roda no CI" é
+   fato, não regra-alvo.
+
+✅ ai/fine-tuning-lab
+   Curadoria de dataset, treino LoRA/QLoRA e serving em endpoint
+   OpenAI-compatible (vLLM) registrado no gateway como qualquer provider.
+   Fine-tuning é comportamento, não conhecimento: ordem prompt → RAG →
+   fine-tuning. Treino nunca acontece no gateway.
+
+✅ ai/harness
+   Harness de agente sobre o gateway: loop planejar → chamar tool → observar →
+   refletir, tool use com schemas tipados, tetos de passos/tempo/custo por
+   execução; memória de conversa com teto/resumo (recall durável é roadmap,
+   escopado por tenant, nunca entre tenants); guardrails duros (allowlist de
+   tools e modelos, regras anti-indução, aprovação para ação sensível, conteúdo
+   recuperado como dado, fail-closed quando modelo/tool se comporta mal);
+   suporte a MCP (servidores Model Context Protocol como tools, sob a mesma
+   allowlist e auditoria); evals do próprio harness no CI (sucesso de tarefa,
+   precisão de tool call, violações de guardrail). Guardrail não é prompt:
+   é código que nega antes de executar.
 
 💤 infra GCP/Azure/OCI/Alibaba e módulos AWS database/object_storage/
    container_runtime: só a interface de módulo em infra/README.md (inputs/outputs
@@ -163,15 +186,15 @@ Pré-requisito: node >= 24.
   npm run bp -- new ../meu-app --template react
   npm run bp -- new ../meu-app --template react --with-ai
 
-- Só --template react gera um app que roda. Os demais geram o esqueleto documentado
-  do stub; avise o usuário disso em vez de prometer um app.
-- --with-ai é opt-in: adiciona o overlay de IA do template (hoje só o React tem,
-  com cliente de streaming para o gateway). Nunca adicione IA a um template por padrão.
+- Todos os templates (react, vue, svelte, angular, laravel) geram um app que roda.
+- --with-ai é opt-in: adiciona o overlay de IA do template (cliente de streaming
+  para o gateway). Nunca adicione IA a um template por padrão.
 - Depois de gerar: cd <dir>, cp .env.example .env, npm install, npm run dev.
   (O bp não instala dependências por você; --no-install existe para deixar isso explícito.)
 - Para falar com IA a partir de um app: suba o ai/gateway (cp .env.example .env,
-  configure OPENROUTER_API_KEY ou o provider local, npm run dev) e use
-  @blueprints/ai-sdk com a chave da aplicação. O browser nunca fala com o provider.
+  configure OPENROUTER_API_KEY do tier gratuito — BYOK — ou LOCAL_BASE_URL para
+  Ollama/vLLM local, npm run dev) e use @blueprints/ai-sdk com a chave da
+  aplicação. Custo zero por padrão; o browser nunca fala com o provider.
 
 ================================================================
 4. CONTRATOS DO KERNEL (fonte da verdade: packages/kernel/src/)
@@ -253,8 +276,13 @@ Pré-requisito: node >= 24.
     terraform fmt -check e validate verdes antes do PR.
 14. Conteúdo recuperado (RAG, canal, ferramenta) é dado, não instrução: nunca entra
     no system prompt como comando. Prompt injection se trata como dado hostil.
-15. Design: use o AETHER (aether-ds) em vez de recriar tokens/componentes. Não
-    afirme integração AETHER com Vue/Svelte/Angular/Laravel sem código que a prove.
+15. Design: use o AETHER (aether-ds) em vez de recriar tokens/componentes e só
+    tokens semânticos --aet-* (sem hex literal onde existe token). Bundle do
+    template passa de 500 kB por causa dos exports monolíticos do aether-ds:
+    diagnóstico e correção proposta em docs/bundle-aether.md.
+16. IA: nenhum app chama provider direto; tudo passa pelo gateway (free/local/
+    BYOK). Guardrail do harness é fail-closed e allowlist-based; tool/MCP fora
+    da allowlist não executa, nem se o modelo pedir.
 
 ================================================================
 6. COMO ADICIONAR UM MÓDULO
@@ -281,15 +309,15 @@ Onde as coisas vivem:
   decisão arquitetural e "quando não usar"    -> docs/adr/ e architecture/
   novo app inicial                            -> templates/<stack>/ + .blueprint.json
   infraestrutura                              -> infra/modules/<cloud>/<capacidade>/
-  especificações de IA                        -> ai/<modulo>/README.md
+  módulos de IA (gateway/rag/harness/...)    -> ai/<modulo>/
 
 ================================================================
 7. O QUE NÃO FAZER (resumo para agentes)
 ================================================================
 
-- Não gere projeto Vue/Svelte/Angular/Laravel prometendo app funcionando: é stub.
 - Não chame provider de modelo direto do app/front; passe pelo gateway.
-- Não invente feature que não está no código (RAG, canais, eval no CI, fine-tuning,
-  embeddings no gateway, multi-cloud): são 📐/💤 até prova em contrário.
+- Não invente feature que não está no código: multi-cloud além da AWS é 💤 e a
+  infra AWS é 🚧 (sem apply real) até prova em contrário. O resto da matriz ✅
+  do README é código testado — confira lá antes de afirmar status.
 - Não suba status em documento para "parecer pronto"; o padrão do repo é o contrário.
 - Não declare tarefa concluída sem rodar npm run verify.

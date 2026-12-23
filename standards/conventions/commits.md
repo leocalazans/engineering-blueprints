@@ -13,17 +13,17 @@ Formato: **Conventional Commits**, escopo = diretório de topo ou módulo.
 
 ## Tipos
 
-| Tipo | Uso | Gera |
-|---|---|---|
-| `feat` | nova capacidade | minor |
-| `fix` | correção | patch |
-| `docs` | só documentação | — |
-| `refactor` | sem mudar comportamento | — |
-| `test` | testes | — |
-| `build` / `ci` | toolchain, pipeline | — |
-| `perf` | performance | patch |
-| `chore` | manutenção | — |
-| `revert` | reversão | patch |
+| Tipo           | Uso                     | Gera  |
+| -------------- | ----------------------- | ----- |
+| `feat`         | nova capacidade         | minor |
+| `fix`          | correção                | patch |
+| `docs`         | só documentação         | —     |
+| `refactor`     | sem mudar comportamento | —     |
+| `test`         | testes                  | —     |
+| `build` / `ci` | toolchain, pipeline     | —     |
+| `perf`         | performance             | patch |
+| `chore`        | manutenção              | —     |
+| `revert`       | reversão                | patch |
 
 Escopos válidos: `kernel`, `ai-sdk`, `cli`, `react`, `vue`, `svelte`, `angular`, `laravel`,
 `infra/aws`, `ai/gateway`, `standards`, `docs`.

@@ -1,0 +1,311 @@
+/*
+ * Layout only. Colour, type, radius and spacing come from AETHER semantic
+ * tokens (--aet-*), loaded from aether-ds on the CDN in index.html.
+ * No literal hex here: if a colour is needed, it already has a token.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--aet-color-bg);
+  color: var(--aet-color-text);
+  font-family: var(--aet-font-sans);
+  font-size: var(--aet-size-md);
+  line-height: var(--aet-leading-normal);
+}
+
+a {
+  color: var(--aet-color-link);
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: var(--aet-space-4);
+  top: var(--aet-space-4);
+  z-index: 10;
+  background: var(--aet-color-surface);
+  padding: var(--aet-space-2) var(--aet-space-4);
+  border-radius: var(--aet-radius-md);
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--aet-space-4);
+  padding: var(--aet-space-3) var(--aet-space-6);
+  background: var(--aet-color-nav-bg);
+  border-bottom: var(--aet-border-width) solid var(--aet-color-border);
+  backdrop-filter: blur(var(--aet-effect-blur));
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aet-space-3);
+  color: var(--aet-color-text);
+  font-family: var(--aet-font-display);
+  font-weight: var(--aet-weight-semibold);
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--aet-radius-md);
+  background: var(--aet-color-accent);
+  color: var(--aet-color-on-accent);
+  font-family: var(--aet-font-mono);
+  font-size: var(--aet-size-sm);
+}
+
+.topnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aet-space-4);
+  margin-inline-end: auto;
+}
+
+.topnav a {
+  color: var(--aet-color-text-muted);
+  text-decoration: none;
+}
+
+.topnav a:hover {
+  color: var(--aet-color-text);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aet-space-2);
+}
+
+.control {
+  display: inline-flex;
+  border: var(--aet-border-width) solid var(--aet-color-border);
+  border-radius: var(--aet-radius-pill);
+  overflow: hidden;
+}
+
+.control button {
+  border: 0;
+  background: transparent;
+  color: var(--aet-color-text-muted);
+  font: inherit;
+  font-size: var(--aet-size-sm);
+  padding: var(--aet-space-1) var(--aet-space-3);
+  cursor: pointer;
+}
+
+.control button[aria-pressed="true"] {
+  background: var(--aet-color-accent);
+  color: var(--aet-color-on-accent);
+}
+
+.control button:focus-visible,
+a:focus-visible {
+  outline: var(--aet-border-focus-width) solid var(--aet-color-focus);
+  outline-offset: var(--aet-border-focus-offset);
+}
+
+main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 var(--aet-space-6);
+}
+
+.hero {
+  padding: var(--aet-space-16) 0 var(--aet-space-12);
+  display: grid;
+  gap: var(--aet-space-6);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--aet-color-accent);
+  font-size: var(--aet-size-xs);
+  font-weight: var(--aet-weight-semibold);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--aet-font-display);
+  font-size: var(--aet-size-display);
+  line-height: var(--aet-leading-tight);
+  letter-spacing: -0.02em;
+  max-width: 22ch;
+}
+
+h2 {
+  margin: var(--aet-space-2) 0 var(--aet-space-3);
+  font-family: var(--aet-font-display);
+  font-size: var(--aet-size-xl, 1.75rem);
+  line-height: var(--aet-leading-tight);
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--aet-size-lg);
+}
+
+.lede,
+.section-lede {
+  color: var(--aet-color-text-muted);
+  max-width: 68ch;
+  margin: 0;
+}
+
+.hero .lede {
+  font-size: var(--aet-size-lg);
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aet-space-3);
+}
+
+.cta {
+  text-decoration: none;
+}
+
+.hero-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aet-space-6);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--aet-color-text-muted);
+}
+
+.code {
+  margin: 0;
+  overflow-x: auto;
+  background: var(--aet-color-surface-sunken);
+  border: var(--aet-border-width) solid var(--aet-color-border);
+  border-radius: var(--aet-radius-lg);
+  padding: var(--aet-space-4) var(--aet-space-6);
+  font-family: var(--aet-font-mono);
+  font-size: var(--aet-size-sm);
+  line-height: var(--aet-leading-normal);
+}
+
+.section {
+  padding: var(--aet-space-12) 0;
+  border-top: var(--aet-border-width) solid var(--aet-color-border);
+  display: grid;
+  gap: var(--aet-space-6);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--aet-space-4);
+}
+
+.grid p {
+  color: var(--aet-color-text-muted);
+  margin: 0;
+}
+
+.harness {
+  border: var(--aet-border-width) solid var(--aet-color-border-strong);
+  border-radius: var(--aet-radius-lg);
+  background: var(--aet-color-surface);
+  padding: var(--aet-space-6);
+  display: grid;
+  gap: var(--aet-space-4);
+}
+
+.harness p {
+  margin: 0;
+  color: var(--aet-color-text-muted);
+  max-width: 72ch;
+}
+
+.checks {
+  margin: 0;
+  padding-left: var(--aet-space-6);
+  color: var(--aet-color-text-muted);
+  display: grid;
+  gap: var(--aet-space-2);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: var(--aet-border-width) solid var(--aet-color-border);
+  border-radius: var(--aet-radius-lg);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--aet-color-surface);
+}
+
+caption {
+  text-align: left;
+  padding: var(--aet-space-4) var(--aet-space-6);
+  font-weight: var(--aet-weight-semibold);
+}
+
+th,
+td {
+  text-align: left;
+  padding: var(--aet-space-3) var(--aet-space-6);
+  border-top: var(--aet-border-width) solid var(--aet-color-border);
+  vertical-align: top;
+}
+
+thead th {
+  border-top: 0;
+  color: var(--aet-color-text-muted);
+  font-size: var(--aet-size-sm);
+}
+
+.steps {
+  margin: 0;
+  padding-left: var(--aet-space-6);
+  display: grid;
+  gap: var(--aet-space-6);
+}
+
+.steps p {
+  color: var(--aet-color-text-muted);
+  max-width: 68ch;
+}
+
+.footer {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--aet-space-8) var(--aet-space-6) var(--aet-space-12);
+  border-top: var(--aet-border-width) solid var(--aet-color-border);
+  color: var(--aet-color-text-muted);
+}

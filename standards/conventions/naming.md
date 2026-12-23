@@ -2,14 +2,14 @@
 
 ## Vocabulário fixo (não invente sinônimos)
 
-| Conceito | Nome canônico | Proibido |
-|---|---|---|
-| Inquilino | `tenant_id` | `companyId`, `orgId`, `workspaceId` |
-| Usuário | `subject` / `sub` | `userId`, `uid` |
-| Permissão | `scopes` (lista) | `roles` como permissão, `perms` |
-| Pedido HTTP | `request_id` | `traceId` (é outra coisa), `rid` |
-| Erro de domínio | `code` (snake_case) | `errorCode`, `status` |
-| Paginação | `limit` + `cursor` | `page`/`offset` (só onde cursor não cabe) |
+| Conceito        | Nome canônico       | Proibido                                  |
+| --------------- | ------------------- | ----------------------------------------- |
+| Inquilino       | `tenant_id`         | `companyId`, `orgId`, `workspaceId`       |
+| Usuário         | `subject` / `sub`   | `userId`, `uid`                           |
+| Permissão       | `scopes` (lista)    | `roles` como permissão, `perms`           |
+| Pedido HTTP     | `request_id`        | `traceId` (é outra coisa), `rid`          |
+| Erro de domínio | `code` (snake_case) | `errorCode`, `status`                     |
+| Paginação       | `limit` + `cursor`  | `page`/`offset` (só onde cursor não cabe) |
 
 ## Arquivos e diretórios
 

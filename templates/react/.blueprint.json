@@ -2,12 +2,7 @@
   "name": "react",
   "status": "✅",
   "stack": "Vite 6 + React 19 + TS 5.8 + AETHER",
-  "features": [
-    "error-envelope",
-    "health",
-    "env",
-    "aether-ds"
-  ],
+  "features": ["error-envelope", "health", "env", "aether-ds"],
   "overlays": {
     "ai": "overlays/ai"
   },

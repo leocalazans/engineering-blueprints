@@ -6,8 +6,8 @@ O que dói hoje. Se é bug, como reproduzir.
 
 ## Mudança
 
-- 
-- 
+-
+-
 
 ## Como verificar
 

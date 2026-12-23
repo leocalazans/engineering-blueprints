@@ -1,0 +1,73 @@
+/*
+ * Só layout. Cor, fonte, raio e espaçamento vêm dos tokens semânticos do
+ * AETHER (--aet-*), importados de `aether-ds/css` em src/main.ts.
+ * Nenhum hex literal aqui: se precisar de uma cor, ela já tem token —
+ * confira em `aether-ds/manifest` / tokens do pacote antes de inventar.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--aet-color-bg);
+  color: var(--aet-color-text);
+  font-family: var(--aet-font-sans);
+  font-size: var(--aet-size-md);
+  line-height: var(--aet-leading-normal);
+}
+
+.shell {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: var(--aet-space-16) var(--aet-space-6);
+  display: grid;
+  gap: var(--aet-space-8);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--aet-color-accent);
+  font-size: var(--aet-size-xs);
+  font-weight: var(--aet-weight-semibold);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: var(--aet-space-2) 0 var(--aet-space-3);
+  font-family: var(--aet-font-display);
+  font-size: var(--aet-size-display);
+  line-height: var(--aet-leading-tight);
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--aet-size-lg);
+}
+
+.lede,
+.muted {
+  color: var(--aet-color-text-muted);
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: var(--aet-space-3);
+  margin: 0;
+}
+
+.checks {
+  margin: var(--aet-space-3) 0 0;
+  padding-left: var(--aet-space-4);
+  color: var(--aet-color-text-muted);
+}
+
+code {
+  font-family: var(--aet-font-mono);
+  font-size: 0.9em;
+}

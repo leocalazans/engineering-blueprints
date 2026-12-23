@@ -1,6 +1,10 @@
 # Event-driven
 
-> **Status: 📐**
+> **Status: 📐 guia, com fatia executável** — outbox + relay + consumidor
+> idempotente rodam em memória dentro do
+> [modular monolith](../modular-monolith) (`platform/events.ts`,
+> `order.placed.v1`, reentrega testada sem efeito duplicado). Broker, DLQ
+> persistente e relay com lock em Postgres seguem como guia abaixo.
 
 ## Problema
 

@@ -32,27 +32,30 @@ dependência versionada pelos templates).
 
 ## Alternativas consideradas
 
-| Alternativa | Prós | Contras | Por que não |
-|---|---|---|---|
-| Repo por blueprint | releases independentes, permissões por repo | 36 CIs, drift de contrato, vitrine fraca | o objetivo é demonstrar padrão, não volume |
-| Monorepo sem kernel | simples de começar | cada template reinventa erro/auth/health | é exatamente o problema que queremos eliminar |
-| Monorepo + pacotes publicados no npm desde o dia 1 | consumo limpo | overhead de release antes de ter usuário | publicação entra na Fase 6, com 1.0 |
+| Alternativa                                        | Prós                                        | Contras                                  | Por que não                                   |
+| -------------------------------------------------- | ------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
+| Repo por blueprint                                 | releases independentes, permissões por repo | 36 CIs, drift de contrato, vitrine fraca | o objetivo é demonstrar padrão, não volume    |
+| Monorepo sem kernel                                | simples de começar                          | cada template reinventa erro/auth/health | é exatamente o problema que queremos eliminar |
+| Monorepo + pacotes publicados no npm desde o dia 1 | consumo limpo                               | overhead de release antes de ter usuário | publicação entra na Fase 6, com 1.0           |
 
 ## Consequências
 
 **Positivas**
+
 - Um único `npm run verify` prova o ecossistema inteiro.
 - Contrato evolui em um lugar; `git log packages/kernel` é o histórico da API.
 - O gerador extrai o template já sem o peso do monorepo (`overlays/` não é copiado).
 
 **Negativas / custo aceito**
+
 - CI cresce; mitigado por rodar `verify` só nos workspaces afetados (a fazer).
 - Sem permissão por diretório: quem contribui no React vê o Laravel. Aceitável em projeto
   pequeno; inaceitável se houver times com compliance separado.
 
 **Riscos e mitigação**
-- *Monorepo virar monólito de dependências*: `kernel` e `ai-sdk` proíbem dependência de runtime.
-- *Templates acoplados ao workspace*: template só pode importar contrato; o CLI reescreve
+
+- _Monorepo virar monólito de dependências_: `kernel` e `ai-sdk` proíbem dependência de runtime.
+- _Templates acoplados ao workspace_: template só pode importar contrato; o CLI reescreve
   tokens e o overlay é opcional.
 
 ## Como saberemos que erramos

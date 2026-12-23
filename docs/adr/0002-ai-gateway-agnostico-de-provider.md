@@ -36,28 +36,31 @@ ciclo sem inventar protocolo.
 
 ## Alternativas consideradas
 
-| Alternativa | Prós | Contras | Por que não |
-|---|---|---|---|
-| SDK do provider direto no app | menos código | lock-in, chave no app, sem custo por tenant | não escala para multicanal |
-| OpenRouter como "o gateway" | rápido de integrar | não é dono do contrato; sem controle de budget/política própria | acopla a um fornecedor específico |
-| Framework de orquestração (LangChain etc.) no núcleo | features prontas | peso, abstração vazada, difícil de testar | entra como opção **acima** do gateway, não dentro |
+| Alternativa                                          | Prós               | Contras                                                         | Por que não                                       |
+| ---------------------------------------------------- | ------------------ | --------------------------------------------------------------- | ------------------------------------------------- |
+| SDK do provider direto no app                        | menos código       | lock-in, chave no app, sem custo por tenant                     | não escala para multicanal                        |
+| OpenRouter como "o gateway"                          | rápido de integrar | não é dono do contrato; sem controle de budget/política própria | acopla a um fornecedor específico                 |
+| Framework de orquestração (LangChain etc.) no núcleo | features prontas   | peso, abstração vazada, difícil de testar                       | entra como opção **acima** do gateway, não dentro |
 
 ## Consequências
 
 **Positivas**
+
 - Trocar de provider = mudar config do gateway.
 - Custo e latência por tenant/app/task são dados, não estimativas.
 - Prompt, política e guardrails ficam em um ponto auditável.
 
 **Negativas / custo aceito**
+
 - Um hop de rede a mais (~5–15 ms interno).
 - O gateway é um serviço a operar: precisa de health, rate limit e próprio deploy.
 - Streaming SSE atravessa duas camadas; erro no meio do stream precisa ser evento `error`,
   não status HTTP (por isso `StreamEvent` inclui `error`).
 
 **Riscos e mitigação**
-- *Gateway virar gargalo*: é stateless e horizontal; budget e rate limit por chave.
-- *Contrato genérico demais*: teste de contrato em `packages/ai-sdk/test` roda no CI.
+
+- _Gateway virar gargalo_: é stateless e horizontal; budget e rate limit por chave.
+- _Contrato genérico demais_: teste de contrato em `packages/ai-sdk/test` roda no CI.
 
 ## Como saberemos que erramos
 

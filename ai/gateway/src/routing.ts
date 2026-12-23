@@ -4,9 +4,9 @@
  * @module @blueprints/ai-gateway/routing
  */
 
-import { isAppError, validationFailed } from '@blueprints/kernel/errors';
+import { isAppError, validationFailed } from "@blueprints/kernel/errors";
 
-import type { ModelRoute, RouteTable } from './config.ts';
+import type { ModelRoute, RouteTable } from "./config.ts";
 
 /**
  * `model: "auto"` escolhe a fila da tarefa (`task`, padrão `chat`).
@@ -19,17 +19,20 @@ export function resolveCandidates(
   requestedModel: string,
   task?: string,
 ): readonly ModelRoute[] {
-  if (requestedModel === 'auto') {
-    const taskName = task ?? 'chat';
-    const chain = routes[taskName] ?? (taskName === 'chat' ? undefined : routes['chat']);
+  if (requestedModel === "auto") {
+    const taskName = task ?? "chat";
+    const chain =
+      routes[taskName] ?? (taskName === "chat" ? undefined : routes["chat"]);
 
     if (chain === undefined || chain.length === 0) {
-      throw validationFailed([{ field: 'task', issue: `sem rota configurada para "${taskName}"` }]);
+      throw validationFailed([
+        { field: "task", issue: `sem rota configurada para "${taskName}"` },
+      ]);
     }
     return chain;
   }
 
-  const separator = requestedModel.indexOf(':');
+  const separator = requestedModel.indexOf(":");
   if (separator > 0 && separator < requestedModel.length - 1) {
     return [
       {
@@ -41,8 +44,9 @@ export function resolveCandidates(
 
   throw validationFailed([
     {
-      field: 'model',
-      issue: 'use "auto" ou "provider:model" (ex.: openrouter:deepseek/deepseek-chat-v3)',
+      field: "model",
+      issue:
+        'use "auto" ou "provider:model" (ex.: openrouter:deepseek/deepseek-chat-v3)',
     },
   ]);
 }
@@ -53,7 +57,10 @@ export function resolveCandidates(
  * vão falhar igual em todos.
  */
 export function isFallbackEligible(error: unknown): boolean {
-  return isAppError(error) && (error.code === 'rate_limited' || error.code === 'upstream_error');
+  return (
+    isAppError(error) &&
+    (error.code === "rate_limited" || error.code === "upstream_error")
+  );
 }
 
 /** Providers configurados que atendem a rota, na ordem da política. */

@@ -1,0 +1,25 @@
+{
+  "dependencies": {
+    "@blueprints/ai-harness": "0.1.0",
+    "@blueprints/kernel": "0.1.0"
+  },
+  "description": "Runner de avaliação: dataset JSONL, provider fake determinístico ou OpenAI-compatible (Ollama/OpenRouter BYOK), scorers determinísticos, casos de harness (tool use/guardrail), relatório Markdown e gate por score mínimo.",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "license": "MIT",
+  "name": "@blueprints/ai-eval",
+  "scripts": {
+    "eval": "node src/cli.ts datasets/example.jsonl datasets/harness.jsonl",
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

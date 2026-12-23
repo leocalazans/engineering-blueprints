@@ -1,30 +1,46 @@
-import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import {
+  cp,
+  mkdir,
+  readdir,
+  readFile,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import path from "node:path";
 
 const TEXT_EXTENSIONS = new Set([
-  '.md',
-  '.json',
-  '.ts',
-  '.tsx',
-  '.mts',
-  '.js',
-  '.mjs',
-  '.jsx',
-  '.vue',
-  '.svelte',
-  '.css',
-  '.html',
-  '.yml',
-  '.yaml',
-  '.env',
-  '.example',
-  '.txt',
-  '.tf',
-  '.tfvars',
-  '.php',
+  ".md",
+  ".json",
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".js",
+  ".mjs",
+  ".jsx",
+  ".vue",
+  ".svelte",
+  ".css",
+  ".html",
+  ".yml",
+  ".yaml",
+  ".env",
+  ".example",
+  ".txt",
+  ".tf",
+  ".tfvars",
+  ".php",
 ]);
 
-const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.angular', '.svelte-kit']);
+const IGNORED_DIRS = new Set([
+  "node_modules",
+  ".git",
+  "dist",
+  "build",
+  ".angular",
+  ".svelte-kit",
+  ".vite",
+  "vendor", // composer (Laravel): dependência instalada nunca é template
+]);
 
 async function isEmpty(dir) {
   try {
@@ -35,7 +51,13 @@ async function isEmpty(dir) {
   }
 }
 
-const TEXT_BASENAMES = new Set(['.env.example', '.gitignore', '.dockerignore', 'Dockerfile']);
+const TEXT_BASENAMES = new Set([
+  ".env.example",
+  ".gitignore",
+  ".dockerignore",
+  "Dockerfile",
+  "artisan",
+]);
 
 function isTextFile(file) {
   if (TEXT_BASENAMES.has(path.basename(file))) return true;
@@ -48,12 +70,12 @@ function isTextFile(file) {
  */
 export function slugify(name) {
   const slug = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug.length > 0 ? slug : 'app';
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug.length > 0 ? slug : "app";
 }
 
 async function walk(dir) {
@@ -82,15 +104,17 @@ function applyTokens(content, tokens) {
  */
 export async function scaffold({ templatesDir, entry, target, options }) {
   if (!options.force && !(await isEmpty(target))) {
-    throw new Error(`diretório não vazio: ${target} (use --force para sobrescrever)`);
+    throw new Error(
+      `diretório não vazio: ${target} (use --force para sobrescrever)`,
+    );
   }
 
   const slug = slugify(path.basename(target));
   const title = slug
-    .split('-')
+    .split("-")
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
+    .join(" ");
 
   await mkdir(target, { recursive: true });
   await cp(entry.dir, target, {
@@ -98,7 +122,7 @@ export async function scaffold({ templatesDir, entry, target, options }) {
     filter: (source) => {
       const base = path.basename(source);
       // `overlays` é catálogo interno: só entra quando pedido explicitamente.
-      if (base === 'overlays') return false;
+      if (base === "overlays") return false;
       return !IGNORED_DIRS.has(base);
     },
   });
@@ -118,52 +142,61 @@ export async function scaffold({ templatesDir, entry, target, options }) {
     project_slug: slug,
     project_title: title,
     template: entry.name,
-    ai: withAi ? 'enabled' : 'disabled',
+    ai: withAi ? "enabled" : "disabled",
   };
 
   const files = await walk(target);
   for (const file of files) {
     if (!isTextFile(file)) continue;
-    const original = await readFile(file, 'utf8');
+    const original = await readFile(file, "utf8");
     const replaced = applyTokens(original, tokens);
-    if (replaced !== original) await writeFile(file, replaced, 'utf8');
+    if (replaced !== original) await writeFile(file, replaced, "utf8");
   }
   const filesWritten = files.length;
 
-  const manifestPath = path.join(target, '.blueprint.json');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8').catch(() => '{}'));
+  const manifestPath = path.join(target, ".blueprint.json");
+  const manifest = JSON.parse(
+    await readFile(manifestPath, "utf8").catch(() => "{}"),
+  );
   await writeFile(
     manifestPath,
-    `${JSON.stringify({ ...manifest, generated_by: 'bp', generated_at: new Date().toISOString(), with_ai: withAi }, null, 2)}\n`,
-    'utf8',
+    `${JSON.stringify({ ...manifest, generated_by: "bp", generated_at: new Date().toISOString(), with_ai: withAi }, null, 2)}\n`,
+    "utf8",
   );
 
   // `options.install` é aceito por compatibilidade, mas o bp nunca instala:
   // dependência é passo explícito de quem gera (o CI do template faz
   // `npm install && npm run build` no projeto gerado). Ver cli/README.md.
 
-  const exists = await stat(target).then((s) => s.isDirectory()).catch(() => false);
-  if (!exists) throw new Error('falha ao criar o diretório do projeto');
+  const exists = await stat(target)
+    .then((s) => s.isDirectory())
+    .catch(() => false);
+  if (!exists) throw new Error("falha ao criar o diretório do projeto");
 
-  return { filesWritten, withAi };
+  // Passos do manifesto com os mesmos tokens dos arquivos já substituídos.
+  const nextSteps = (entry.nextSteps ?? []).map((step) =>
+    applyTokens(step, tokens),
+  );
+
+  return { filesWritten, withAi, nextSteps };
 }
 
 async function writeAiNotice(target, slug) {
   await writeFile(
-    path.join(target, 'AI-INTEGRATION.md'),
+    path.join(target, "AI-INTEGRATION.md"),
     [
       `# Integração de IA — ${slug}`,
-      '',
-      'Este template ainda não possui overlay de IA. Para integrar:',
-      '',
-      '1. Adicione `@blueprints/ai-sdk` às dependências.',
-      '2. Crie `src/ai/client.ts` com `createGatewayClient({ base_url: env.AI_GATEWAY_URL, api_key: env.AI_APP_KEY })`.',
-      '3. Chame `client.chatStream(...)` e renderize os `delta` com o componente de chat do AETHER.',
-      '4. A chave do provider **nunca** vai para o front: só a chave da aplicação no gateway.',
-      '',
-      'Contrato completo: `packages/ai-sdk/src/types.ts`.',
-      '',
-    ].join('\n'),
-    'utf8',
+      "",
+      "Este template ainda não possui overlay de IA. Para integrar:",
+      "",
+      "1. Adicione `@blueprints/ai-sdk` às dependências.",
+      "2. Crie `src/ai/client.ts` com `createGatewayClient({ base_url: env.AI_GATEWAY_URL, api_key: env.AI_APP_KEY })`.",
+      "3. Chame `client.chatStream(...)` e renderize os `delta` com o componente de chat do AETHER.",
+      "4. A chave do provider **nunca** vai para o front: só a chave da aplicação no gateway.",
+      "",
+      "Contrato completo: `packages/ai-sdk/src/types.ts`.",
+      "",
+    ].join("\n"),
+    "utf8",
   );
 }

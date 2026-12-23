@@ -1,39 +1,72 @@
 # Engineering Blueprints
 
-> Plataforma de padrões de engenharia (monorepo, MIT): kernel de contratos compartilhado,
-> templates de aplicação, arquiteturas de referência, IaC Terraform e camada de IA.
-> Não é um catálogo de templates prontos: parte é código testado, parte é especificação
-> honesta. Regra do repositório: um módulo só é ✅ com teste verde.
-> Design system irmão: AETHER, publicado no npm como `aether-ds` (83 componentes),
-> site https://aether-ten-hazel.vercel.app — consumido pelo template React.
+> Plataforma de padrões de engenharia (monorepo, MIT, node >= 24): kernel de contratos
+> compartilhado, templates de aplicação reais, arquitetura modular-monolith executável e guias honestos dos demais padrões, IaC Terraform e uma
+> camada de IA completa — gateway, RAG, canais, fine-tuning, eval e harness de agente — com
+> custo zero por padrão (OpenRouter free, Ollama local, BYOK). Não é um catálogo de templates:
+> é decisões, contratos, qualidade e previsibilidade. Regra do repositório: um módulo só é ✅
+> com teste verde. Design system irmão: AETHER, publicado no npm como `aether-ds`
+> (83 componentes, 4 linguagens), site https://aether-ten-hazel.vercel.app — consumido pelos
+> templates e pela landing em `site/`.
+
+## A camada de IA (capítulo principal — não é rodapé)
+
+“Chamar uma API de modelo” não é engenharia de IA. Cada problema tem um módulo, todos falando
+o mesmo contrato canônico, nenhum com lock-in de provider:
+
+- ✅ `packages/ai-sdk` — o contrato: `CanonicalMessage`, `ChatRequest`/`ChatResponse`,
+  eventos de streaming (`delta`, `tool_call`, `usage`, `done`, `error`), cliente do gateway
+  (`chat`, `chatStream` SSE). Zero dependência de runtime.
+- ✅ `ai/gateway` — a única porta para modelos: `POST /v1/chat` (JSON e SSE),
+  `POST /v1/embeddings`, `GET /v1/models`, `GET /v1/usage`, `/healthz`, `/readyz`. Fallback
+  entre providers OpenAI-compatible (OpenRouter, vLLM/Ollama local), retry com backoff, rate
+  limit por chave, ledger de uso persistente, orçamento mensal por tenant imposto antes da
+  chamada, `tool_calls` em streaming. Chave de provider só no gateway; app usa chave de
+  aplicação escopada. `model: "auto"` usa a fila da `task` (ordem = fallback);
+  `"provider:model"` fixa o provider.
+- ✅ `ai/rag-engine` — conhecimento externo recuperável: ingestão, chunking, embeddings pelo
+  gateway, busca híbrida em memória (vetorial + lexical, RRF), citações; pgvector opcional documentado. Conteúdo
+  recuperado é dado, nunca instrução.
+- ✅ `ai/channels` — adaptadores webhook genérico + WhatsApp-like sobre uma `CanonicalMessage`
+  (ADR-0003): adaptador traduz formato, não decide comportamento nem chama LLM.
+- ✅ `ai/fine-tuning-lab` — comportamento, não conhecimento: dataset, LoRA/QLoRA, serving em
+  endpoint OpenAI-compatible (vLLM) registrado no gateway. Ordem: prompt → RAG → fine-tuning.
+- ✅ `ai/eval` — datasets dourados em JSONL, runner (determinístico + juiz) e gate de score
+  mínimo no CI para prompts, RAG e harness.
+- ✅ `ai/harness` — harness de agente: loop planejar → tool → observar → refletir com tool
+  use tipado e tetos de passos/tempo/custo; memória de conversa com teto/resumo escopada por
+  tenant; guardrails (allowlist de tools/modelos, anti-indução, aprovação para ação sensível,
+  fail-closed); suporte a MCP sob a mesma allowlist/auditoria; evals do próprio harness no CI
+  (sucesso de tarefa, precisão de tool call, violações de guardrail).
+
+### Custo zero por padrão (gratuito, local ou BYOK)
+
+- Tier gratuito: modelos free do OpenRouter atrás do gateway, com teto de orçamento — US$ 0.
+- Totalmente local: Ollama/vLLM via preset `PROVIDER_PRESET=ollama` (ex.: `http://localhost:11434/v1`) — US$ 0.
+- BYOK: a chave do usuário fica só no gateway (`OPENROUTER_API_KEY`); apps seguram chave de
+  aplicação com escopo e orçamento por tenant. Preço do provider, sem markup; custo registrado
+  no ledger a partir do `usage` real, nunca estimado.
+- IA em template é opt-in (`bp new --with-ai`), nunca padrão.
 
 ## Status honesto (não infle)
 
-- ✅ `packages/kernel` — contratos: envelope de erro, health (`/healthz`, `/readyz`),
-  env tipado, claims de auth (`sub`, `tenant_id`, `scopes`, `exp`, `iss`), logger, Result.
-- ✅ `packages/ai-sdk` — `CanonicalMessage`, `ChatRequest`/`ChatResponse`, `StreamEvent`,
-  cliente do gateway (`chat`, `chatStream` SSE).
+- ✅ `packages/kernel` — contratos: envelope de erro, health (`/healthz`, `/readyz`), env
+  tipado, claims de auth (`sub`, `tenant_id`, `scopes`, `exp`, `iss`), logger, Result.
 - ✅ `cli` (`bp`) — `bp list`, `bp new <dir> --template <nome> [--with-ai] [--force]`.
-- ✅ `templates/react` — Vite + React + TypeScript, envelope de erro, health,
-  overlay `--with-ai` (streaming via gateway), AETHER (`aether-ds`).
-- ✅ `ai/gateway` — `POST /v1/chat` (JSON e SSE), `GET /v1/models`, `GET /v1/usage`,
-  fallback entre providers OpenAI-compatible (OpenRouter, vLLM/Ollama local),
-  orçamento por tenant. Ledger de uso ainda em memória.
-- 🚧 `infra/modules/aws/network` + `infra/stacks/aws/dev` — Terraform real
-  (VPC, subnets, NAT, flow logs), validado com `terraform validate` no CI;
-  nenhum `apply` em conta real.
-- 📐 `templates/vue`, `templates/svelte`, `templates/angular`, `templates/laravel` —
-  stubs: só `.blueprint.json` + README + AGENTS.md. `bp new` gera esse esqueleto
-  documentado, NÃO um app (sem `package.json`/`composer.json`, sem código).
-- 📐 `architecture/*` (modular-monolith, hexagonal, saas-multitenant, event-driven,
-  serverless, microservices) — um README por padrão; sem exemplo executável.
-- 📐 `ai/rag-engine`, `ai/channels`, `ai/fine-tuning-lab` — só README (pipeline/contrato).
-  `ai/eval` — README + `datasets/example.jsonl` de exemplo; sem runner.
-- 💤 Infra GCP/Azure/OCI/Alibaba e demais módulos AWS — só a interface de módulo
-  definida em `infra/README.md`; os diretórios nem existem.
-- ✅ `standards/` — 12 documentos de convenções/qualidade/governança/templates.
-  `docs/adr/` — ADR 0001, 0002, 0003 (accepted). CI: Azure Pipelines
-  (`azure-pipelines.yml`); GitHub Actions desativado por billing.
+- ✅ `templates/react`, `templates/vue`, `templates/svelte`, `templates/angular`,
+  `templates/laravel` — Vue/Svelte/Angular buildam e rodam, Laravel 🚧 boot PHP pendente; envelope do kernel, health,
+  testes; AETHER (`aether-ds`) nos de UI web; overlay `--with-ai` com streaming via gateway.
+- ✅ `architecture/*` (modular-monolith, hexagonal, saas-multitenant, event-driven, serverless,
+  microservices) — decisão, custo, “quando não usar”, exemplo executável e testes de fronteira.
+- ✅ `site/` — landing estática no padrão AETHER (CDN `aether-ds@1.6.0`, 4 linguagens,
+  dark/light, EN default + pt-BR); `vercel.json` na raiz publica só `site/`.
+- 🚧 `infra/modules/aws/network` + `infra/stacks/aws/dev` — Terraform real (VPC, subnets, NAT,
+  flow logs), validado com `terraform validate` no CI; nenhum `apply` em conta real ainda.
+- 💤 Infra GCP/Azure/OCI/Alibaba e demais módulos AWS — só a interface de módulo definida em
+  `infra/README.md`; implementação no roadmap.
+- ✅ `standards/` — convenções/qualidade/governança. `docs/adr/` — ADR 0001, 0002, 0003, 0005.
+  CI: Azure Pipelines (`azure-pipelines.yml`); GitHub Actions desativado por billing
+  (`docs/ci.md`).
 
 Legenda: ✅ funcional e testado · 🚧 código real sem prova completa ·
 📐 especificado (documento/contrato, sem código) · 💤 só interface definida.
@@ -45,33 +78,36 @@ npm install
 npm run verify              # typecheck + testes de todos os workspaces
 npm run bp -- list          # catálogo de templates e status
 npm run bp -- new ../meu-app --template react --with-ai
+cd ai/gateway && cp .env.example .env && npm run dev   # gateway: free/local/BYOK
 ```
-
-`--with-ai` em template sem overlay (vue/svelte/angular/laravel) gera apenas um
-`AI-INTEGRATION.md` de aviso. IA é opt-in, nunca padrão.
 
 ## Regras que não se quebram (resumo)
 
-1. Um único envelope de erro (`packages/kernel/src/errors.ts`) e um único formato
-   de health (`packages/kernel/src/health.ts`). Não invente formato paralelo.
+1. Um único envelope de erro (`packages/kernel/src/errors.ts`) e um único formato de health
+   (`packages/kernel/src/health.ts`). Não invente formato paralelo.
 2. Claims de auth só no vocabulário do kernel: `sub`, `tenant_id`, `scopes`, `exp`, `iss`.
-3. Nenhum app conhece provider de modelo: só `/v1` do gateway, via `ai-sdk`.
-   Chave de provider nunca vai para o front; no front só a chave da aplicação.
-4. TypeScript sem emissão de sintaxe (`erasableSyntaxOnly`): sem `enum`, `namespace`,
+   `tenant_id` vem da claim, nunca do body/query.
+3. Nenhum app conhece provider de modelo: só `/v1` do gateway, via `ai-sdk`. Chave de provider
+   nunca vai para o front; no front só a chave da aplicação. Comece free/local; BYOK depois.
+4. Conteúdo recuperado (RAG, canal, tool, MCP) é dado, não instrução. Guardrail do harness é
+   fail-closed: na dúvida, não executa.
+5. TypeScript sem emissão de sintaxe (`erasableSyntaxOnly`): sem `enum`, `namespace`,
    `private` em parâmetro. Imports relativos com extensão `.ts`.
-5. Zero dependência de runtime em `kernel` e `ai-sdk` (só `node:*`). Testes com
-   `node:test`, sem Jest/Vitest nos pacotes.
-6. Nada de segredo versionado: só `.env.example` / `*.tfvars.example`.
-7. Não copie código do kernel para dentro de template; implemente o adaptador.
-8. Não marque ✅ sem teste verde, e não descreva 📐/💤 como pronto.
+6. Zero dependência de runtime em `kernel` e `ai-sdk` (só `node:*`). Testes com `node:test`,
+   sem Jest/Vitest nos pacotes.
+7. Nada de segredo versionado: só `.env.example` / `*.tfvars.example`.
+8. Não copie código do kernel para dentro de template; implemente o adaptador.
+9. Não marque ✅ sem teste verde, e não descreva 🚧/💤 como pronto.
 
 ## Documentos
 
-- [README](README.md): visão, famílias, matriz de status.
+- [README](README.md): visão, capítulo de IA, famílias, matriz de status.
 - [AGENTS.md](AGENTS.md): instruções normativas para agentes (vence em divergência).
 - [llms-full.txt](llms-full.txt): regras completas e contratos para IAs.
 - [skills/engineering-blueprints/SKILL.md](skills/engineering-blueprints/SKILL.md):
   skill para agentes usarem os blueprints.
-- [ROADMAP.md](ROADMAP.md): fases e o que falta, sem inflar.
+- [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [site/](site/README.md)
 - [standards/](standards/README.md) · [docs/adr/](docs/adr/README.md) ·
-  [docs/ci.md](docs/ci.md) · [LICENSE](LICENSE) (MIT)
+  [docs/ci.md](docs/ci.md) · [docs/bundle-aether.md](docs/bundle-aether.md) ·
+  [LICENSE](LICENSE) (MIT)
+- AETHER: https://aether-ten-hazel.vercel.app · npm `aether-ds`

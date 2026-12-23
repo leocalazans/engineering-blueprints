@@ -1,55 +1,83 @@
 # ai/channels
 
-> **Status: 📐 especificado — só este README.** Nenhum adaptador existe ainda; a interface `ChannelAdapter` abaixo é proposta deste documento, não código. O que já existe é o tipo da mensagem: contrato em [`packages/ai-sdk/src/types.ts`](../../packages/ai-sdk/src/types.ts),
-> decisão em [ADR-0003](../../docs/adr/0003-mensagem-canonica-multicanal.md).
+> **Status: ✅ dois adaptadores + testes** — webhook HTTP genérico e
+> WhatsApp-like (formato Meta Cloud API), com assinatura HMAC, dedup,
+> resolução de identidade, divisão por limite e handler HTTP provado de
+> ponta a ponta com transporte fake. **Nenhum teste fala com a Meta** —
+> o transporte real da Graph API existe e é BYOK, mas não foi exercitado
+> contra a plataforma. Telegram/voz: não implementados.
 
 ## Responsabilidade
 
-Traduzir canais para `CanonicalMessage` e de volta. Nada mais.
+Traduzir canais para `CanonicalMessage` (contrato em
+[`packages/ai-sdk`](../../packages/ai-sdk), ADR-0003) e de volta. Nada mais:
+adaptador não decide comportamento, não chama LLM, não guarda histórico.
 
 ```
-WhatsApp ─┐
-Telegram ─┤
-Web chat ─┼─→ adaptador (toCanonical) → motor (RAG/agente) → adaptador (toChannel)
-Voz ──────┤
-API ──────┘
+webhook HTTP ─┐
+WhatsApp ─────┼─→ adaptador → dedup → identidade → motor (harness/RAG)
+              │                                          │
+              └← transporte (fake/HTTP/Graph) ← adaptador┘
 ```
 
-## Contrato de um adaptador
+## Uso
 
 ```ts
-export interface ChannelAdapter {
-  readonly channel: Channel;
-  toCanonical(payload: unknown): Promise<CanonicalMessage>;
-  toChannel(message: CanonicalMessage): Promise<unknown>;
-  /** Limites do canal: 4096 chars no Telegram, 1024 no template de WhatsApp, etc. */
-  readonly limits: { readonly max_chars: number; readonly max_attachment_mb: number };
-}
+import {
+  WebhookChannelAdapter,
+  InMemoryIdentityResolver,
+  createWebhookHandler,
+} from "@blueprints/ai-channels";
+
+const identities = new InMemoryIdentityResolver();
+identities.link("api", "user-123", { sub: "u1", tenant_id: "oficina-1" });
+
+const handler = createWebhookHandler({
+  adapter: new WebhookChannelAdapter(),
+  transport: httpTransport("https://meu-app.example/callback"),
+  identity_resolver: identities,
+  secret: process.env.WEBHOOK_SECRET, // HMAC sha256=... no header x-signature
+  engine: async ({ inbound, identity }) => runAgent(/* harness */),
+});
+createServer(handler).listen(8080);
 ```
 
-## O que o adaptador **pode** fazer
+**Webhook genérico** (referência, custo zero): entrada
+`{id, user_id, conversation_id?, text}`, saída `{to, text}` no callback,
+dividida pelo limite. Serve site/app próprio/n8n sem plataforma de
+mensageria.
 
-- Validar assinatura do webhook.
-- Normalizar mídia (áudio → `AudioPart` com `transcript` quando o canal já transcreve).
-- Dividir mensagem respeitando limite do canal.
-- Deduplicar entrega repetida (`message_id` do canal).
+**WhatsApp-like**: entrada no formato `entry[].changes[].value.messages[]`
+da Cloud API (texto/áudio/imagem/documento; status ignorado), saída no
+formato `POST /<phone_number_id>/messages`. Transporte real:
+`whatsappGraphTransport({ phone_number_id, access_token })` — token do
+**seu** app Meta (BYOK), só no servidor. Assinatura do webhook Meta é o
+mesmo HMAC (`x-hub-signature-256`): passe
+`signature_header: 'x-hub-signature-256'` e o app secret.
 
-## O que o adaptador **não** pode fazer
+## O que está provado
 
-- Decidir comportamento do agente.
-- Chamar o LLM diretamente.
-- Guardar histórico (isso é do motor, por `conversation_id`).
+- Assinatura HMAC válida/adulterada/ausente (tempo constante).
+- Tradução entrada/saída dos dois adaptadores, mídia como referência
+  (`whatsapp-media:<id>`, sem baixar), tipo desconhecido vira texto
+  explícito — nunca some em silêncio.
+- **Dedup** por `message_id`: reentrega devolve 200 e não reprocessa.
+- **Identidade antes do motor**: usuário sem vínculo não chega ao motor
+  (200 sem processar — plataforma que recebe erro reentrega para sempre).
+- Divisão de saída pelo limite do canal (4.096 no WhatsApp).
+- Handler HTTP real em teste: 401 sem assinatura (envelope do kernel),
+  fluxo completo com resposta pelo transporte fake.
 
-## Identidade
+## Limites honestos
 
-`channel_user_id` (telefone, chat id) é PII. O vínculo com `sub`/`tenant_id` é resolvido
-**antes** do motor, numa tabela de identidade. Log nunca recebe o valor cru — apenas hash.
+- Dedup e identidade em memória (produção: tabela com TTL / tabela de
+  identidade). Sem rate limit por canal/usuário, sem handoff para humano
+  (`awaiting_human`), sem template message (janela de 24h do WhatsApp),
+  sem download/transcrição de mídia.
+- `channel_user_id` é PII: log só com `hashForLog()`.
 
-## O que falta para `✅`
+## Verificar
 
-- [ ] Adaptador Web (referência, o mais simples)
-- [ ] Adaptador Telegram + WhatsApp Cloud
-- [ ] Resolução de identidade + `conversation_id`
-- [ ] Divisão de mensagem e mídia por limite de canal
-- [ ] Rate limit por canal e por usuário
-- [ ] Handoff para humano (estado `awaiting_human`)
+```bash
+npm test --workspace @blueprints/ai-channels
+```

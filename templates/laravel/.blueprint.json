@@ -1,7 +1,14 @@
 {
   "name": "laravel",
-  "status": "📐",
-  "stack": "Laravel 12 + PHP 8.4 + PostgreSQL + Redis + Pest",
-  "features": [],
+  "status": "🚧",
+  "stack": "Laravel 12 + PHP 8.2 + Vite 6 + Blade + AETHER",
+  "features": ["error-envelope", "health", "aether-ds"],
+  "next_steps": [
+    "cd {{project_name}}",
+    "composer install && cp .env.example .env && php artisan key:generate",
+    "touch database/database.sqlite",
+    "npm install && npm run build",
+    "php artisan serve   # http://localhost:8000"
+  ],
   "level": "template"
 }

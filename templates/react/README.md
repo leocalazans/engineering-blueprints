@@ -2,11 +2,11 @@
 
 Gerado de [`engineering-blueprints/templates/react`](../engineering-blueprints).
 
-| | |
-|---|---|
-| **Nível** | template |
+|           |                                                           |
+| --------- | --------------------------------------------------------- |
+| **Nível** | template                                                  |
 | **Stack** | Vite 6 · React 19 · TypeScript 5.8 · AETHER (`aether-ds`) |
-| **Node** | >= 20 (dev) |
+| **Node**  | >= 20 (dev)                                               |
 
 ## O que vem pronto
 
@@ -39,24 +39,29 @@ O design system irmão é o pacote npm [`aether-ds`](https://www.npmjs.com/packa
 São três imports em `src/main.tsx`, nesta ordem:
 
 ```ts
-import 'aether-ds/css';            // tokens --aet-*
-import 'aether-ds/components.css'; // estilos dos hosts aet-*
-import 'aether-ds';                // registra os elementos aet-*
+import "aether-ds/css"; // tokens --aet-*
+import "aether-ds/components.css"; // estilos dos hosts aet-*
+import "aether-ds"; // registra os elementos aet-*
 ```
 
 A identidade visual são os atributos no `<html>` do `index.html` — trocar é mudar
 atributo, sem tocar em componente nem CSS:
 
 ```html
-<html lang="pt-BR" data-aether-language="glass" data-aether-theme="dark" data-aether-density="comfortable">
+<html
+  lang="pt-BR"
+  data-aether-language="glass"
+  data-aether-theme="dark"
+  data-aether-density="comfortable"
+></html>
 ```
 
-| Atributo | Valores |
-|---|---|
-| `data-aether-language` | `glass` · `fun` · `mdl` · `minimal` |
-| `data-aether-mode` | `cartoon` · `editorial` · `geometric` · `pop` (só Fun) |
-| `data-aether-theme` | `dark` · `light` |
-| `data-aether-density` | `comfortable` · `compact` |
+| Atributo               | Valores                                                |
+| ---------------------- | ------------------------------------------------------ |
+| `data-aether-language` | `glass` · `fun` · `mdl` · `minimal`                    |
+| `data-aether-mode`     | `cartoon` · `editorial` · `geometric` · `pop` (só Fun) |
+| `data-aether-theme`    | `dark` · `light`                                       |
+| `data-aether-density`  | `comfortable` · `compact`                              |
 
 Regras da casa:
 

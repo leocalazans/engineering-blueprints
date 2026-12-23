@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "@blueprints/ai-sdk": "0.1.0",
+    "@blueprints/kernel": "0.1.0"
+  },
+  "description": "Adaptadores de canal para CanonicalMessage: webhook HTTP genérico e WhatsApp-like (formato Meta), com assinatura HMAC, dedup, identidade e divisão por limite. Transporte injetável (fake em teste).",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "license": "MIT",
+  "name": "@blueprints/ai-channels",
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

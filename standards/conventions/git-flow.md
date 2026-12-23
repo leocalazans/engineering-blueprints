@@ -10,12 +10,12 @@ main ────●────●────●────●─────
 
 ## Branches
 
-| Branch | De | Para | Vida |
-|---|---|---|---|
-| `main` | — | — | permanente, protegida |
-| `feat/<escopo>-<slug>` | `main` | `main` (squash) | ≤ 2 dias |
-| `fix/<slug>` | `main` | `main` (squash) | ≤ 1 dia |
-| `hotfix/<slug>` | tag | `main` + tag patch | imediato |
+| Branch                 | De     | Para               | Vida                  |
+| ---------------------- | ------ | ------------------ | --------------------- |
+| `main`                 | —      | —                  | permanente, protegida |
+| `feat/<escopo>-<slug>` | `main` | `main` (squash)    | ≤ 2 dias              |
+| `fix/<slug>`           | `main` | `main` (squash)    | ≤ 1 dia               |
+| `hotfix/<slug>`        | tag    | `main` + tag patch | imediato              |
 
 ## Regras da `main`
 

@@ -4,15 +4,15 @@
 
 ## O que é "público" (e portanto versionado)
 
-| Artefato | É contrato público? |
-|---|---|
-| Envelope de erro (`kernel/errors`) | **Sim** — quebra = major |
-| Claims de auth | **Sim** — quebra = major |
-| `CanonicalMessage` (ai/channels) | **Sim** — quebra = major |
-| Contrato do gateway (`ai-sdk`) | **Sim** — quebra = major |
-| Formato do health report | Sim (quem monitora consome) |
-| `.blueprint.json` (manifesto do template) | Sim (o CLI lê) |
-| Estrutura interna de `src/` | Não — refactor livre |
+| Artefato                                  | É contrato público?         |
+| ----------------------------------------- | --------------------------- |
+| Envelope de erro (`kernel/errors`)        | **Sim** — quebra = major    |
+| Claims de auth                            | **Sim** — quebra = major    |
+| `CanonicalMessage` (ai/channels)          | **Sim** — quebra = major    |
+| Contrato do gateway (`ai-sdk`)            | **Sim** — quebra = major    |
+| Formato do health report                  | Sim (quem monitora consome) |
+| `.blueprint.json` (manifesto do template) | Sim (o CLI lê)              |
+| Estrutura interna de `src/`               | Não — refactor livre        |
 
 ## Regras
 

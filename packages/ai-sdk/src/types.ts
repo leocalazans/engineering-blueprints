@@ -10,19 +10,27 @@
  */
 
 /** De onde a mensagem veio. O motor de IA não deve ramificar por isto. */
-export const CHANNELS = ['web', 'mobile', 'desktop', 'whatsapp', 'telegram', 'voice', 'api'] as const;
+export const CHANNELS = [
+  "web",
+  "mobile",
+  "desktop",
+  "whatsapp",
+  "telegram",
+  "voice",
+  "api",
+] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-export const ROLES = ['system', 'user', 'assistant', 'tool'] as const;
+export const ROLES = ["system", "user", "assistant", "tool"] as const;
 export type Role = (typeof ROLES)[number];
 
 export interface TextPart {
-  readonly type: 'text';
+  readonly type: "text";
   readonly text: string;
 }
 
 export interface ImagePart {
-  readonly type: 'image';
+  readonly type: "image";
   /** `data:` URL, `https:` URL assinada ou referência de storage. Nunca base64 solto no payload de log. */
   readonly url: string;
   readonly mime_type?: string;
@@ -30,7 +38,7 @@ export interface ImagePart {
 }
 
 export interface AudioPart {
-  readonly type: 'audio';
+  readonly type: "audio";
   readonly url: string;
   readonly mime_type?: string;
   readonly duration_s?: number;
@@ -39,27 +47,28 @@ export interface AudioPart {
 }
 
 export interface FilePart {
-  readonly type: 'file';
+  readonly type: "file";
   readonly url: string;
   readonly filename?: string;
   readonly mime_type?: string;
 }
 
 export interface ToolCallPart {
-  readonly type: 'tool_call';
+  readonly type: "tool_call";
   readonly id: string;
   readonly name: string;
   readonly arguments: Readonly<Record<string, unknown>>;
 }
 
 export interface ToolResultPart {
-  readonly type: 'tool_result';
+  readonly type: "tool_result";
   readonly tool_call_id: string;
   readonly content: string;
   readonly is_error?: boolean;
 }
 
-export type ContentPart = TextPart | ImagePart | AudioPart | FilePart | ToolCallPart | ToolResultPart;
+export type ContentPart =
+  TextPart | ImagePart | AudioPart | FilePart | ToolCallPart | ToolResultPart;
 
 /** Mensagem canônica. Todo adaptador de canal produz isto e nada mais. */
 export interface CanonicalMessage {
@@ -73,15 +82,15 @@ export interface CanonicalMessage {
 }
 
 export function textMessage(role: Role, text: string): CanonicalMessage {
-  return { role, content: [{ type: 'text', text }] };
+  return { role, content: [{ type: "text", text }] };
 }
 
 /** Extrai apenas o texto concatenado (para log, title generation, busca). */
 export function messageText(message: CanonicalMessage): string {
   return message.content
-    .map((part) => (part.type === 'text' ? part.text : ''))
+    .map((part) => (part.type === "text" ? part.text : ""))
     .filter((chunk) => chunk.length > 0)
-    .join('\n');
+    .join("\n");
 }
 
 // ── Requisição ───────────────────────────────────────────────────────────────
@@ -93,7 +102,7 @@ export interface ToolDefinition {
 }
 
 export interface ResponseFormat {
-  readonly type: 'text' | 'json_object' | 'json_schema';
+  readonly type: "text" | "json_object" | "json_schema";
   readonly schema?: Readonly<Record<string, unknown>>;
   readonly name?: string;
 }
@@ -147,7 +156,7 @@ export interface ChatResponse {
   readonly model: string;
   readonly provider: string;
   readonly message: CanonicalMessage;
-  readonly finish_reason: 'stop' | 'length' | 'tool_calls' | 'content_filter';
+  readonly finish_reason: "stop" | "length" | "tool_calls" | "content_filter";
   readonly usage: Usage;
   readonly latency_ms: number;
   readonly request_id: string;
@@ -155,8 +164,45 @@ export interface ChatResponse {
 
 /** Eventos de streaming. O cliente consome até `done` ou `error`. */
 export type StreamEvent =
-  | { readonly type: 'delta'; readonly text: string }
-  | { readonly type: 'tool_call'; readonly call: ToolCallPart }
-  | { readonly type: 'usage'; readonly usage: Usage }
-  | { readonly type: 'done'; readonly id: string; readonly model: string }
-  | { readonly type: 'error'; readonly code: string; readonly message: string; readonly request_id?: string };
+  | { readonly type: "delta"; readonly text: string }
+  | { readonly type: "tool_call"; readonly call: ToolCallPart }
+  | { readonly type: "usage"; readonly usage: Usage }
+  | { readonly type: "done"; readonly id: string; readonly model: string }
+  | {
+      readonly type: "error";
+      readonly code: string;
+      readonly message: string;
+      readonly request_id?: string;
+    };
+
+// ── Embeddings ───────────────────────────────────────────────────────────────
+
+export interface EmbeddingRequest {
+  /** `'auto'` usa a fila de embeddings do gateway; ou `provider:model` explícito. */
+  readonly model: string;
+  readonly input: string | readonly string[];
+  /** Rótulo de agregação de custo. Padrão do gateway: `embed`. */
+  readonly task?: string;
+  /** Dimensão pedida ao provider, quando ele suporta truncar/projetar. */
+  readonly dimensions?: number;
+  readonly request_id?: string;
+  readonly budget?: Budget;
+  readonly metadata?: Readonly<Record<string, string>>;
+}
+
+export interface EmbeddingVector {
+  readonly object: "embedding";
+  readonly index: number;
+  readonly embedding: readonly number[];
+}
+
+export interface EmbeddingResponse {
+  readonly id: string;
+  readonly object: "list";
+  readonly data: readonly EmbeddingVector[];
+  readonly model: string;
+  readonly provider: string;
+  readonly usage: Usage;
+  readonly latency_ms: number;
+  readonly request_id: string;
+}

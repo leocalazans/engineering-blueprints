@@ -1,7 +1,7 @@
 {
   "name": "vue",
-  "status": "📐",
-  "stack": "Vue 3 + Pinia + Vite + TypeScript",
-  "features": [],
+  "status": "✅",
+  "stack": "Vite 6 + Vue 3.5 + TS 5.8 + AETHER",
+  "features": ["error-envelope", "health", "env", "aether-ds"],
   "level": "template"
 }

@@ -26,9 +26,9 @@ npm run dev
 ## Mapa de arquivos
 
 | Caminho | Responsabilidade |
-|---|---|
-| `src/` | … |
-| `test/` | … |
+| ------- | ---------------- |
+| `src/`  | …                |
+| `test/` | …                |
 
 ## Fluxo esperado de uma mudança
 

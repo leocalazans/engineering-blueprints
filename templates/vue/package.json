@@ -1,0 +1,23 @@
+{
+  "name": "{{project_name}}",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "{{project_title}} — gerado de engineering-blueprints/templates/vue",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "aether-ds": "^1.4.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.0.0",
+    "vue-tsc": "^3.0.0"
+  }
+}
